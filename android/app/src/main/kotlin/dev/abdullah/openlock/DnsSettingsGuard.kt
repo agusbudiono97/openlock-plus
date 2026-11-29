@@ -129,4 +129,55 @@ internal object DnsSettingsGuard {
         }
     }
 
+    /**
+     * Detects an actual attempt to turn ON the master Secure DNS switch.
+     * Opening the browser settings page alone is never sufficient.
+     */
+    fun isBrowserSecureDnsEnableAttempt(
+        packageName: String,
+        nodes: List<ScreenNode>,
+        clickedViewId: String?,
+        clickedClassName: String?,
+        clickedIsChecked: Boolean,
+    ): Boolean {
+        if (!clickedIsChecked) return false
+        val isSwitchControl =
+            clickedClassName?.contains("switch", ignoreCase = true) == true ||
+                clickedClassName?.contains("compoundbutton", ignoreCase = true) == true ||
+                clickedViewId?.contains("switch", ignoreCase = true) == true ||
+                clickedViewId?.contains("toggle", ignoreCase = true) == true
+        if (!isSwitchControl) return false
+
+        val texts = nodes.mapNotNull { it.text }
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+
+        return when (packageName) {
+            "com.android.chrome" -> {
+                val hasSecureDnsHeading = texts.any {
+                    it == "gunakan dns aman" || it == "use secure dns"
+                }
+                val hasProviderChoices = texts.any {
+                    it.contains("pilih penyedia lain") ||
+                        it.contains("choose another provider") ||
+                        it.contains("gunakan penyedia layanan saat ini") ||
+                        it.contains("with your current service provider")
+                }
+                hasSecureDnsHeading && hasProviderChoices
+            }
+            "net.quetta.browser" -> {
+                val hasSecureDnsHeading = texts.any {
+                    it == "dns aman" || it == "secure dns"
+                }
+                val hasSecureDnsDescription = texts.any {
+                    it.contains("menentukan cara terhubung ke situs web") ||
+                        it.contains("determine how to connect to websites") ||
+                        it.contains("secure connection")
+                }
+                hasSecureDnsHeading && hasSecureDnsDescription
+            }
+            else -> false
+        }
+    }
+
 }
