@@ -47,7 +47,9 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                 showStrictBarrier(eventPkg, eventPkg)
                 return
             }
-        } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+        } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            type != AccessibilityEvent.TYPE_VIEW_CLICKED
+        ) {
             return
         }
 
@@ -98,15 +100,24 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
 
         // Browser-owned DNS-over-HTTPS settings bypass Android Private DNS.
-        // During DNS Guard, block only the dedicated secure-DNS settings page
-        // in the supported browsers; normal browsing remains unaffected.
-        if (store.dnsGuardActive() &&
-            DnsSettingsGuard.isBrowserSecureDnsScreen(rootPkg, nodes)
+        // React only to a click that turns ON the secure-DNS master switch on
+        // the exact supported browser settings page. Merely opening that page
+        // or changing any other browser preference is intentionally allowed.
+        val clickedNode = event.source
+        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            store.dnsGuardActive() &&
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                packageName = rootPkg,
+                nodes = nodes,
+                clickedViewId = clickedNode?.viewIdResourceName,
+                clickedClassName = clickedNode?.className?.toString(),
+                clickedIsChecked = clickedNode?.isChecked == true,
+            )
         ) {
             val now = SystemClock.elapsedRealtime()
             if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
                 lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-browser-secure-dns", packageName)
+                showStrictBarrier("dns-guard-browser-secure-dns-enable", packageName)
             }
             return
         }
