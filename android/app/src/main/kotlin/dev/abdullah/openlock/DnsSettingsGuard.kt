@@ -85,4 +85,48 @@ internal object DnsSettingsGuard {
         }
         return hasHostnameEditor || (hasDnsModeHeading && hasModeOption)
     }
+
+    /**
+     * Detects the dedicated secure-DNS settings pages inside supported
+     * browsers. Package allowlisting prevents ordinary web content containing
+     * similar wording from triggering the barrier.
+     */
+    fun isBrowserSecureDnsScreen(packageName: String, nodes: List<ScreenNode>): Boolean {
+        val browser = when (packageName) {
+            "com.android.chrome" -> "chrome"
+            "net.quetta.browser" -> "quetta"
+            else -> return false
+        }
+        val texts = nodes.mapNotNull { it.text }
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+
+        return when (browser) {
+            "chrome" -> {
+                val hasSecureDnsHeading = texts.any {
+                    it == "gunakan dns aman" || it == "use secure dns"
+                }
+                val hasProviderChoices = texts.any {
+                    it.contains("pilih penyedia lain") ||
+                        it.contains("choose another provider") ||
+                        it.contains("gunakan penyedia layanan saat ini") ||
+                        it.contains("with your current service provider")
+                }
+                hasSecureDnsHeading && hasProviderChoices
+            }
+            "quetta" -> {
+                val hasSecureDnsHeading = texts.any {
+                    it == "dns aman" || it == "secure dns"
+                }
+                val hasSecureDnsDescription = texts.any {
+                    it.contains("menentukan cara terhubung ke situs web") ||
+                        it.contains("determine how to connect to websites") ||
+                        it.contains("secure connection")
+                }
+                hasSecureDnsHeading && hasSecureDnsDescription
+            }
+            else -> false
+        }
+    }
+
 }
