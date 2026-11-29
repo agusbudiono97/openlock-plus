@@ -9,6 +9,7 @@ data class ScreenNode(
     val isChecked: Boolean = false,
     val isSelected: Boolean = false,
     val insideSelectedContainer: Boolean = false,
+    val className: String? = null,
 )
 
 /**
