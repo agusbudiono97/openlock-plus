@@ -48,7 +48,8 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                 return
             }
         } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            type != AccessibilityEvent.TYPE_VIEW_CLICKED
+            type != AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {
             return
         }
@@ -100,29 +101,36 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
 
         // Browser-owned DNS-over-HTTPS settings bypass Android Private DNS.
-        // React only to a click that turns ON the secure-DNS master switch on
-        // the exact supported browser settings page. Merely opening that page
-        // or changing any other browser preference is intentionally allowed.
+        // If Secure DNS is already enabled, guard the entire dedicated settings
+        // page: reopening it, changing provider mode, or touching another DNS
+        // option must raise the barrier immediately. This also closes the
+        // one-interaction window after returning to Quetta.
         val clickedNode = event.source
+        val secureDnsPage = DnsSettingsGuard.isBrowserSecureDnsScreen(rootPkg, nodes)
+        val secureDnsAlreadyEnabled = secureDnsPage &&
+            DnsSettingsGuard.isBrowserSecureDnsEnabled(rootPkg, nodes)
         val browserSecureDnsEnableDetected = store.dnsGuardActive() && when (type) {
             AccessibilityEvent.TYPE_VIEW_CLICKED ->
-                DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
-                    packageName = rootPkg,
-                    nodes = nodes,
-                    clickedViewId = clickedNode?.viewIdResourceName,
-                    clickedClassName = clickedNode?.className?.toString(),
-                    clickedIsChecked = clickedNode?.isChecked == true,
-                )
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
-                DnsSettingsGuard.isBrowserSecureDnsEnabled(rootPkg, nodes)
+                secureDnsAlreadyEnabled ||
+                    DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                        packageName = rootPkg,
+                        nodes = nodes,
+                        clickedViewId = clickedNode?.viewIdResourceName,
+                        clickedClassName = clickedNode?.className?.toString(),
+                        clickedIsChecked = clickedNode?.isChecked == true,
+                    )
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> secureDnsAlreadyEnabled
             else -> false
         }
         if (browserSecureDnsEnableDetected) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
-                lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-browser-secure-dns-enable", packageName)
-            }
+            // Do not apply the generic debounce/relaunch throttle here: when
+            // the user reopens a browser DNS page, it must be blocked on entry.
+            showStrictBarrier(
+                "dns-guard-browser-secure-dns-enable",
+                packageName,
+                bypassThrottle = true,
+            )
             return
         }
         if (rootPkg != packageName && (store.strictModeActive() || store.dnsGuardActive()) &&
@@ -188,9 +196,15 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showStrictBarrier(key: String, displayedPackage: String) {
+    private fun showStrictBarrier(
+        key: String,
+        displayedPackage: String,
+        bypassThrottle: Boolean = false,
+    ) {
         val now = SystemClock.elapsedRealtime()
-        if (key == lastBarrierKey && now - lastBarrierAt < RELAUNCH_GUARD_MS) return
+        if (!bypassThrottle && key == lastBarrierKey &&
+            now - lastBarrierAt < RELAUNCH_GUARD_MS
+        ) return
         lastBarrierKey = key
         lastBarrierAt = now
 
