@@ -96,6 +96,20 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
             }
             return
         }
+
+        // Browser-owned DNS-over-HTTPS settings bypass Android Private DNS.
+        // During DNS Guard, block only the dedicated secure-DNS settings page
+        // in the supported browsers; normal browsing remains unaffected.
+        if (store.dnsGuardActive() &&
+            DnsSettingsGuard.isBrowserSecureDnsScreen(rootPkg, nodes)
+        ) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
+                lastDnsGuardBackAt = now
+                showStrictBarrier("dns-guard-browser-secure-dns", packageName)
+            }
+            return
+        }
         if (rootPkg != packageName && (store.strictModeActive() || store.dnsGuardActive()) &&
             RunningAppStopGuard.isStopActionForOwnApp(
                 nodes = nodes,
