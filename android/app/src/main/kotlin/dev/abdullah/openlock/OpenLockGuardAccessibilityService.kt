@@ -104,16 +104,20 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         // the exact supported browser settings page. Merely opening that page
         // or changing any other browser preference is intentionally allowed.
         val clickedNode = event.source
-        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
-            store.dnsGuardActive() &&
-            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
-                packageName = rootPkg,
-                nodes = nodes,
-                clickedViewId = clickedNode?.viewIdResourceName,
-                clickedClassName = clickedNode?.className?.toString(),
-                clickedIsChecked = clickedNode?.isChecked == true,
-            )
-        ) {
+        val browserSecureDnsEnableDetected = store.dnsGuardActive() && when (type) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED ->
+                DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                    packageName = rootPkg,
+                    nodes = nodes,
+                    clickedViewId = clickedNode?.viewIdResourceName,
+                    clickedClassName = clickedNode?.className?.toString(),
+                    clickedIsChecked = clickedNode?.isChecked == true,
+                )
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
+                DnsSettingsGuard.isBrowserSecureDnsEnabled(rootPkg, nodes)
+            else -> false
+        }
+        if (browserSecureDnsEnableDetected) {
             val now = SystemClock.elapsedRealtime()
             if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
                 lastDnsGuardBackAt = now
@@ -221,6 +225,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                     isChecked = node.isChecked,
                     isSelected = node.isSelected,
                     insideSelectedContainer = inheritedSelected,
+                    className = node.className?.toString(),
                 ),
             )
             for (i in node.childCount - 1 downTo 0) {
