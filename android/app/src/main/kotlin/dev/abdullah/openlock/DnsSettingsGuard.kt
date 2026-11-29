@@ -130,6 +130,25 @@ internal object DnsSettingsGuard {
     }
 
     /**
+     * Detects the master Secure DNS switch after Android/browser accessibility
+     * reports a content change. The dedicated page labels plus a checked
+     * switch-class node distinguish the master toggle from checked provider
+     * radio buttons elsewhere on the page.
+     */
+    fun isBrowserSecureDnsEnabled(packageName: String, nodes: List<ScreenNode>): Boolean {
+        if (!isBrowserSecureDnsScreen(packageName, nodes)) return false
+        return nodes.any { node ->
+            if (!node.isChecked) return@any false
+            val className = node.className.orEmpty()
+            val viewId = node.viewId.orEmpty()
+            className.contains("switch", ignoreCase = true) ||
+                className.contains("compoundbutton", ignoreCase = true) ||
+                viewId.contains("switch", ignoreCase = true) ||
+                viewId.contains("toggle", ignoreCase = true)
+        }
+    }
+
+    /**
      * Detects an actual attempt to turn ON the master Secure DNS switch.
      * Opening the browser settings page alone is never sufficient.
      */
