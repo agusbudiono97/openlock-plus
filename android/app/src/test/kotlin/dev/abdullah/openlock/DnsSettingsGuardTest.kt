@@ -108,4 +108,55 @@ class DnsSettingsGuardTest {
             ),
         )
     }
+
+    @Test
+    fun detectsChromeSecureDnsSettingsPage() {
+        assertTrue(
+            DnsSettingsGuard.isBrowserSecureDnsScreen(
+                "com.android.chrome",
+                listOf(
+                    ScreenNode("chrome:id/title", "Gunakan DNS aman"),
+                    ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
+                    ScreenNode("chrome:id/option", "Pilih penyedia lain"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun detectsQuettaSecureDnsSettingsPage() {
+        assertTrue(
+            DnsSettingsGuard.isBrowserSecureDnsScreen(
+                "net.quetta.browser",
+                listOf(
+                    ScreenNode("quetta:id/title", "DNS Aman"),
+                    ScreenNode(
+                        "quetta:id/summary",
+                        "Menentukan cara terhubung ke situs web melalui koneksi yang aman.",
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun doesNotBlockOrdinaryBrowserPagesOrOtherApps() {
+        val dnsText = listOf(
+            ScreenNode("view:id/text", "DNS Aman"),
+            ScreenNode("view:id/text", "Menentukan cara terhubung ke situs web melalui koneksi yang aman."),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsScreen("net.quetta.browser", listOf(
+                ScreenNode("view:id/text", "Halaman Awal"),
+                ScreenNode("view:id/text", "Berita terbaru"),
+            )),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsScreen("com.android.chrome", dnsText),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsScreen("com.example.otherbrowser", dnsText),
+        )
+    }
+
 }
