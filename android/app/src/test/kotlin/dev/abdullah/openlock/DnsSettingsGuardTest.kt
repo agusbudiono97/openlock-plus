@@ -110,52 +110,68 @@ class DnsSettingsGuardTest {
     }
 
     @Test
-    fun detectsChromeSecureDnsSettingsPage() {
+    fun blocksChromeOnlyWhenSecureDnsMasterSwitchIsTurnedOn() {
+        val page = listOf(
+            ScreenNode("chrome:id/title", "Gunakan DNS aman"),
+            ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
+            ScreenNode("chrome:id/option", "Pilih penyedia lain"),
+        )
         assertTrue(
-            DnsSettingsGuard.isBrowserSecureDnsScreen(
-                "com.android.chrome",
-                listOf(
-                    ScreenNode("chrome:id/title", "Gunakan DNS aman"),
-                    ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
-                    ScreenNode("chrome:id/option", "Pilih penyedia lain"),
-                ),
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/switch", "android.widget.Switch", true,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/switch", "android.widget.Switch", false,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/other", "android.widget.TextView", true,
             ),
         )
     }
 
     @Test
-    fun detectsQuettaSecureDnsSettingsPage() {
+    fun blocksQuettaOnlyWhenSecureDnsMasterSwitchIsTurnedOn() {
+        val page = listOf(
+            ScreenNode("quetta:id/title", "DNS Aman"),
+            ScreenNode(
+                "quetta:id/summary",
+                "Menentukan cara terhubung ke situs web melalui koneksi yang aman.",
+            ),
+        )
         assertTrue(
-            DnsSettingsGuard.isBrowserSecureDnsScreen(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "net.quetta.browser", page, "quetta:id/toggle", "android.widget.Switch", true,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "net.quetta.browser", page, "quetta:id/toggle", "android.widget.Switch", false,
+            ),
+        )
+    }
+
+    @Test
+    fun doesNotBlockOtherBrowserSettingsOrUnsupportedBrowsers() {
+        val unrelated = listOf(
+            ScreenNode("view:id/title", "DNS Aman"),
+            ScreenNode("view:id/summary", "Menentukan cara terhubung ke situs web melalui koneksi yang aman."),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
                 "net.quetta.browser",
-                listOf(
-                    ScreenNode("quetta:id/title", "DNS Aman"),
-                    ScreenNode(
-                        "quetta:id/summary",
-                        "Menentukan cara terhubung ke situs web melalui koneksi yang aman.",
-                    ),
-                ),
+                listOf(ScreenNode("view:id/title", "Pengaturan Unduhan")),
+                "view:id/switch", "android.widget.Switch", true,
             ),
         )
-    }
-
-    @Test
-    fun doesNotBlockOrdinaryBrowserPagesOrOtherApps() {
-        val dnsText = listOf(
-            ScreenNode("view:id/text", "DNS Aman"),
-            ScreenNode("view:id/text", "Menentukan cara terhubung ke situs web melalui koneksi yang aman."),
-        )
         assertFalse(
-            DnsSettingsGuard.isBrowserSecureDnsScreen("net.quetta.browser", listOf(
-                ScreenNode("view:id/text", "Halaman Awal"),
-                ScreenNode("view:id/text", "Berita terbaru"),
-            )),
-        )
-        assertFalse(
-            DnsSettingsGuard.isBrowserSecureDnsScreen("com.android.chrome", dnsText),
-        )
-        assertFalse(
-            DnsSettingsGuard.isBrowserSecureDnsScreen("com.example.otherbrowser", dnsText),
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.example.otherbrowser", unrelated,
+                "view:id/switch", "android.widget.Switch", true,
+            ),
         )
     }
 
