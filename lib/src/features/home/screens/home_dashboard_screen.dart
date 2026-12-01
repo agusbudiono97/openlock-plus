@@ -38,11 +38,7 @@ class HomeDashboardScreen extends ConsumerStatefulWidget {
  const HomeDashboardScreen({super.key});
  @override ConsumerState<HomeDashboardScreen> createState()=>_HomeDashboardScreenState();
 }
-class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> with SingleTickerProviderStateMixin{
- Timer? _timer; DateTime _now=DateTime.now();
- late final AnimationController _glowController;
- @override void initState(){super.initState();_glowController=AnimationController(vsync:this,duration:const Duration(milliseconds:3600));_timer=Timer.periodic(const Duration(seconds:1),(_){if(mounted)setState(()=>_now=DateTime.now());});}
- @override void dispose(){_timer?.cancel();_glowController.dispose();super.dispose();}
+class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen>{
  @override Widget build(BuildContext context){
   final isDark=Theme.of(context).brightness==Brightness.dark;
   _HomePalette.apply(isDark);
@@ -51,16 +47,12 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> with 
   final events=ref.watch(intruderControllerProvider).valueOrNull??const [];
   final schedules=config.schedules.where((s)=>s.enabled).toList();
   final locked=apps.where((a)=>config.lockedPackages.contains(a.packageName)).toList();
-  final active=config.strictModeActiveAt(_now), end=config.strictModeEndsAtMillis;
-  if(active){if(!_glowController.isAnimating)_glowController.repeat();}else if(_glowController.isAnimating){_glowController.stop();_glowController.value=0;}
-    final left=active&&end!=null?math.max(0,((end-_now.millisecondsSinceEpoch)/1000).floor()):0;
-  final timer=end==null?'∞':_fmtDuration(left);
   return Scaffold(backgroundColor:_bg,body:SafeArea(bottom:false,child:LayoutBuilder(builder:(context,constraints)=>Center(child:SizedBox(width:math.min(constraints.maxWidth,560),height:constraints.maxHeight,child:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
    Row(children:[Container(width:48,height:48,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:LinearGradient(colors:[const Color(0xFF393047),_high]),border:Border.all(color:_HomePalette.borderStrong)),child:Icon(Icons.shield_rounded,color:_amber,size:27)),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('OpenLock',style:TextStyle(color:_ink,fontSize:22,fontWeight:FontWeight.w800)),const SizedBox(height:2),const SizedBox.shrink()])),Material(color:Colors.transparent,child:InkWell(onTap:()=>context.go(AppRoutes.settings),borderRadius:BorderRadius.circular(14),child:Container(width:42,height:42,decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white12)),child:Icon(Icons.person_outline_rounded,color:_muted,size:21))))]),
    const SizedBox(height:22),
    _Pill(message:events.isEmpty?'OpenLock siap menjaga fokusmu':'${_clock(events.first.timestamp)} WIB • Percobaan akses tercatat'),
    const SizedBox(height:18),
-   _Hero(active:active,glowAnimation:_glowController,timer:active?timer:'--:--:--',target:end==null?null:DateTime.fromMillisecondsSinceEpoch(end),onTap:()=>context.push(AppRoutes.strictMode)),
+   _Hero(config:config,onTap:()=>context.push(AppRoutes.strictMode)),
    const SizedBox(height:16),
    Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Expanded(flex:3,child:_Bento(title:'STATUS KUBAH',icon:Icons.verified_user_rounded,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${events.length} BLOKIR',style:TextStyle(color:_ink,fontSize:28,fontWeight:FontWeight.w800)),Text('Percobaan aplikasi ditangkal',style:TextStyle(color:_muted,fontSize:11)),const SizedBox(height:14),const _Sparkline()]))),
@@ -78,13 +70,51 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> with 
  }
 }
 class _Pill extends StatelessWidget{const _Pill({required this.message});final String message;@override Widget build(BuildContext c)=>Container(padding:const EdgeInsets.symmetric(horizontal:13,vertical:11),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(30),border:Border.all(color:_HomePalette.border)),child:Row(children:[Container(width:8,height:8,decoration:BoxDecoration(color:_amber,shape:BoxShape.circle)),const SizedBox(width:9),Expanded(child:Text(message,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_muted,fontSize:10))),const SizedBox(width:6),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:_amber.withValues(alpha:.1),borderRadius:BorderRadius.circular(20),border:Border.all(color:_amber.withValues(alpha:.3))),child:Row(children:[Icon(Icons.verified_rounded,color:_amber,size:12),const SizedBox(width:4),Text('AMAN',style:TextStyle(color:_amber2,fontSize:9,fontWeight:FontWeight.w800))]))]));}
-class _Hero extends StatelessWidget{const _Hero({required this.active,required this.glowAnimation,required this.timer,required this.target,required this.onTap});final bool active;final Animation<double> glowAnimation;final String timer;final DateTime? target;final VoidCallback onTap;@override Widget build(BuildContext c)=>Container(padding:const EdgeInsets.fromLTRB(18,18,18,17),decoration:BoxDecoration(borderRadius:BorderRadius.circular(30),gradient:_HomePalette.dark?const RadialGradient(center:Alignment(0,-.65),radius:1.35,colors:[Color(0xFF30263D),Color(0xFF171927),Color(0xFF171927)]):null,border:Border.all(color:_HomePalette.borderStrong),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha: _HomePalette.dark ? .35 : .07),blurRadius:28,offset:const Offset(0,12)),BoxShadow(color:_amber.withValues(alpha: _HomePalette.dark ? .045 : .035),blurRadius:38,offset:const Offset(-35,-24)),BoxShadow(color:_indigo.withValues(alpha: _HomePalette.dark ? .10 : .045),blurRadius:42,offset:const Offset(35,35))]),child:Column(children:[
- SizedBox(width:264,height:264,child:Stack(alignment:Alignment.center,children:[RepaintBoundary(child:CustomPaint(size:const Size(264,264),painter:_Dial(glowAnimation,glowEnabled:active))),Column(mainAxisSize:MainAxisSize.min,children:[
- Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),decoration:BoxDecoration(color:_amber.withValues(alpha:.13),borderRadius:BorderRadius.circular(24),border:Border.all(color:_amber.withValues(alpha:.35))),child:Text(active?'MODE KETAT AKTIF':'MODE KETAT NONAKTIF',style:TextStyle(color:_amber2,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:1.1))),
- const SizedBox(height:12),Text('SISA WAKTU TERKUNCI',style:TextStyle(color:_muted,fontSize:10,letterSpacing:1.8)),const SizedBox(height:4),Text(timer,style:TextStyle(color:_ink,fontSize:34,fontWeight:FontWeight.w800,letterSpacing:-1)),const SizedBox(height:7),
- Text(target==null?'Target: Tanpa batas waktu':'Target: ${_clock(target!)} WIB',style:TextStyle(color:_muted,fontSize:10))
- ])])),
- const SizedBox(height:8),Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(19),child:Ink(padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(gradient:LinearGradient(colors:[_high,(_HomePalette.dark?const Color(0xFF38304F):const Color(0xFFE8EDF4))]),borderRadius:BorderRadius.circular(19),border:Border.all(color:Colors.white12)),child:Row(children:[Icon(Icons.lock_clock_rounded,color:_amber2,size:24),const SizedBox(width:11),Expanded(child:Text('KELOLA MODE KETAT',style:TextStyle(color:_ink,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.1))),Icon(Icons.tune_rounded,color:_amber,size:20)]))))]));}
+class _Hero extends StatefulWidget {
+ const _Hero({required this.config,required this.onTap});
+ final LockConfig config;
+ final VoidCallback onTap;
+ @override State<_Hero> createState()=>_HeroState();
+}
+class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
+ Timer? _timer;
+ DateTime _now=DateTime.now();
+ late final AnimationController _glowController;
+ @override void initState(){
+  super.initState();
+  _glowController=AnimationController(vsync:this,duration:const Duration(milliseconds:3600));
+  _syncGlow();
+  _timer=Timer.periodic(const Duration(seconds:1),(_){
+   if(!mounted)return;
+   setState(()=>_now=DateTime.now());
+   _syncGlow();
+  });
+ }
+ @override void didUpdateWidget(covariant _Hero oldWidget){
+  super.didUpdateWidget(oldWidget);
+  _syncGlow();
+ }
+ void _syncGlow(){
+  final active=widget.config.strictModeActiveAt(_now);
+  if(active){if(!_glowController.isAnimating)_glowController.repeat();}
+  else if(_glowController.isAnimating){_glowController.stop();_glowController.value=0;}
+ }
+ @override void dispose(){_timer?.cancel();_glowController.dispose();super.dispose();}
+ @override Widget build(BuildContext c){
+  final active=widget.config.strictModeActiveAt(_now);
+  final end=widget.config.strictModeEndsAtMillis;
+  final left=active&&end!=null?math.max(0,((end-_now.millisecondsSinceEpoch)/1000).floor()):0;
+  final timer=end==null?'∞':_fmtDuration(left);
+  final target=end==null?null:DateTime.fromMillisecondsSinceEpoch(end);
+  return Container(padding:const EdgeInsets.fromLTRB(18,18,18,17),decoration:BoxDecoration(borderRadius:BorderRadius.circular(30),gradient:_HomePalette.dark?const RadialGradient(center:Alignment(0,-.65),radius:1.35,colors:[Color(0xFF30263D),Color(0xFF171927),Color(0xFF171927)]):null,border:Border.all(color:_HomePalette.borderStrong),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha: _HomePalette.dark ? .35 : .07),blurRadius:28,offset:const Offset(0,12)),BoxShadow(color:_amber.withValues(alpha: _HomePalette.dark ? .045 : .035),blurRadius:38,offset:const Offset(-35,-24)),BoxShadow(color:_indigo.withValues(alpha: _HomePalette.dark ? .10 : .045),blurRadius:42,offset:const Offset(35,35))]),child:Column(children:[
+  SizedBox(width:264,height:264,child:Stack(alignment:Alignment.center,children:[RepaintBoundary(child:CustomPaint(size:const Size(264,264),painter:_Dial(_glowController,glowEnabled:active))),Column(mainAxisSize:MainAxisSize.min,children:[
+  Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),decoration:BoxDecoration(color:_amber.withValues(alpha:.13),borderRadius:BorderRadius.circular(24),border:Border.all(color:_amber.withValues(alpha:.35))),child:Text(active?'MODE KETAT AKTIF':'MODE KETAT NONAKTIF',style:TextStyle(color:_amber2,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:1.1))),
+  const SizedBox(height:12),Text('SISA WAKTU TERKUNCI',style:TextStyle(color:_muted,fontSize:10,letterSpacing:1.8)),const SizedBox(height:4),Text(active?timer:'--:--:--',style:TextStyle(color:_ink,fontSize:34,fontWeight:FontWeight.w800,letterSpacing:-1)),const SizedBox(height:7),
+  Text(target==null?'Target: Tanpa batas waktu':'Target: ${_clock(target)} WIB',style:TextStyle(color:_muted,fontSize:10))
+  ])])),
+  const SizedBox(height:8),Material(color:Colors.transparent,child:InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(19),child:Ink(padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(gradient:LinearGradient(colors:[_high,(_HomePalette.dark?const Color(0xFF38304F):const Color(0xFFE8EDF4))]),borderRadius:BorderRadius.circular(19),border:Border.all(color:Colors.white12)),child:Row(children:[Icon(Icons.lock_clock_rounded,color:_amber2,size:24),const SizedBox(width:11),Expanded(child:Text('KELOLA MODE KETAT',style:TextStyle(color:_ink,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.1))),Icon(Icons.tune_rounded,color:_amber,size:20)]))))]));
+ }
+}
 class _Dial extends CustomPainter {
  _Dial(this.animation,{required this.glowEnabled}):super(repaint:animation);
  final Animation<double> animation;
