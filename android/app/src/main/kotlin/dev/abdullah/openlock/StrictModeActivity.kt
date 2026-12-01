@@ -75,7 +75,7 @@ class StrictModeActivity : Activity() {
         activeEndMillis = if (store.strictModeActive()) {
             store.strictModeEndMillis()
         } else {
-            store.dnsGuardEndMillis()
+            store.dnsGuardRemainingMillis()?.let { System.currentTimeMillis() + it } ?: 0L
         }
 
         setContentView(buildScreen(attempts))
@@ -238,6 +238,7 @@ class StrictModeActivity : Activity() {
         val remainingCard = card(panel, 18, 14)
         remainingCard.addView(label("SISA PROTEKSI     ◷", 10f, muted, true), matchWrap())
         remainingValue = label("--:--:--", 19f, ink, true).apply { gravity = Gravity.START }
+        countdown = remainingValue
         remainingCard.addView(remainingValue, matchWrap().apply { topMargin = dp(12) })
         remainingCard.addView(label("Hingga gerbang terbuka", 10f, amber, false), matchWrap().apply {
             topMargin = dp(3)
