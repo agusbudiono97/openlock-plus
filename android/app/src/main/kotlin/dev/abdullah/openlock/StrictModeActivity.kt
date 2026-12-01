@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import androidx.core.content.res.ResourcesCompat
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.view.Gravity
@@ -167,11 +168,15 @@ class StrictModeActivity : Activity() {
             text = android.text.SpannableString(phrase).apply {
                 setSpan(android.text.style.ForegroundColorSpan(ink), 0, 9,
                     android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(android.text.style.ForegroundColorSpan(amber), 10, phrase.length,
+                // "Berhenti" starts at index 9; include the B in the amber span.
+                setSpan(android.text.style.ForegroundColorSpan(amber), 9, phrase.length,
                     android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             textSize = 29f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            typeface = Typeface.create(
+                ResourcesCompat.getFont(this@StrictModeActivity, R.font.mona_sans_semibold),
+                Typeface.BOLD
+            )
             gravity = Gravity.CENTER
             includeFontPadding = false
         }
@@ -319,7 +324,10 @@ class StrictModeActivity : Activity() {
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(0xFF34200D.toInt())
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create(
+                ResourcesCompat.getFont(this@StrictModeActivity, R.font.mona_sans_semibold),
+                Typeface.BOLD
+            )
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(amber, 0xFFFF8A45.toInt(), pink)
@@ -382,10 +390,13 @@ class StrictModeActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun hideSystemBars() {
+        // Keep Android's status bar visible while hiding only navigation controls.
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
             )
     }
 
@@ -476,7 +487,7 @@ class StrictModeActivity : Activity() {
             textSize = size
             setTextColor(color)
             typeface = Typeface.create(
-                "sans-serif",
+                ResourcesCompat.getFont(this@StrictModeActivity, R.font.mona_sans_regular),
                 if (bold) Typeface.BOLD else Typeface.NORMAL
             )
             includeFontPadding = false
