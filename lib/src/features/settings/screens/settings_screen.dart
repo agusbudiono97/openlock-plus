@@ -450,7 +450,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     Theme.of(context).colorScheme.surfaceContainerLow,
                   ],
                 ),
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .35),
                 ),
@@ -478,6 +478,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           'Perlindungan perangkat',
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -485,9 +486,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           'Atur keamanan dan pengalaman OpenLock.',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            height: 1.35,
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: .09),
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: .28),
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'Aktif',
+                      style: TextStyle(
+                        color: Color(0xFF059669),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -506,7 +526,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 AppearanceSetting(controller: ref.watch(appearanceProvider)),
               ],
             ),
-            const SectionLead('Tema aplikasi'),
+            _ProfileSectionLead('Tema aplikasi'),
             RowGroup(
               children: [
                 SettingsTile(
@@ -517,7 +537,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Personalisasi'),
+            _ProfileSectionLead('Personalisasi'),
             RowGroup(
               children: [
                 SettingsTile(
@@ -537,7 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Perlindungan'),
+            _ProfileSectionLead('Perlindungan'),
             RowGroup(
               children: [
                 SettingsTile(
@@ -564,7 +584,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Notifikasi'),
+            _ProfileSectionLead('Notifikasi'),
             RowGroup(
               children: [
                 toggle(
@@ -614,7 +634,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Keamanan'),
+            _ProfileSectionLead('Keamanan'),
             RowGroup(
               children: [
                 SettingsTile(
@@ -711,7 +731,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Deteksi penyusup'),
+            _ProfileSectionLead('Deteksi penyusup'),
             RowGroup(
               children: [
                 toggle(
@@ -730,7 +750,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Lanjutan'),
+            _ProfileSectionLead('Lanjutan'),
             RowGroup(
               children: [
                 toggle(
@@ -747,7 +767,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            const SectionLead('Pembaruan'),
+            _ProfileSectionLead('Pembaruan'),
             RowGroup(
               children: [
                 if (!kStoreBuild) const _UpdateTiles(),
@@ -837,6 +857,33 @@ class _UpdateTilesState extends ConsumerState<_UpdateTiles> {
           onTap: _checking ? null : _checkNow,
         ),
       ],
+    );
+  }
+}
+
+
+/// Profile-page section label styled to match the supplied Light/Dark HTML
+/// references while keeping the rest of the settings rows unchanged.
+class _ProfileSectionLead extends StatelessWidget {
+  const _ProfileSectionLead(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8, left: 4, right: 4),
+      child: Text(
+        isDark ? title.toUpperCase() : title,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: isDark ? colors.onSurfaceVariant : const Color(0xFF64748B),
+          fontSize: isDark ? 11 : 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: isDark ? 1.0 : 0,
+        ),
+      ),
     );
   }
 }
