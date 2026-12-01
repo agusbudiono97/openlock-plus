@@ -902,7 +902,7 @@ class _ProfileRowGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: isDark ? const Color(0xFF161820) : Colors.white,
+      color: isDark ? const Color(0xFF211D2D) : Colors.white,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
