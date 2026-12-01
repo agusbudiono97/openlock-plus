@@ -21,6 +21,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private var windowClass: String? = null
     private var lastBarrierKey: String? = null
     private var lastBarrierAt = 0L
+    private var lastDnsGuardKey: String? = null
     private var lastDnsGuardBackAt = 0L
     private lateinit var store: ConfigStore
 
@@ -78,11 +79,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                 applicationInfo.loadLabel(packageManager).toString(),
             )
         ) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
-                lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-accessibility-disable", packageName)
-            }
+            // Never let a debounce from another guarded screen delay this
+            // barrier. Trigger immediately on entry; only suppress repeated
+            // events for this exact screen for a short 250 ms window.
+            showDnsGuardBarrier("dns-guard-accessibility-disable")
             return
         }
 
@@ -92,11 +92,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         if (store.dnsGuardActive() &&
             DnsSettingsGuard.isPrivateDnsScreen(rootPkg, nodes)
         ) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
-                lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-private-dns", packageName)
-            }
+            // The first Private DNS screen event must raise the barrier
+            // immediately; a prior Accessibility-settings event must not
+            // consume this screen's protection window.
+            showDnsGuardBarrier("dns-guard-private-dns")
             return
         }
 
@@ -196,6 +195,18 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun showDnsGuardBarrier(key: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (key == lastDnsGuardKey &&
+            now - lastDnsGuardBackAt < DNS_GUARD_REPEAT_SUPPRESSION_MS
+        ) return
+        lastDnsGuardKey = key
+        lastDnsGuardBackAt = now
+        // Bypass the general relaunch throttle: DNS protection is an
+        // enforcement path and must not wait behind another screen's launch.
+        showStrictBarrier(key, packageName, bypassThrottle = true)
+    }
+
     private fun showStrictBarrier(
         key: String,
         displayedPackage: String,
@@ -252,7 +263,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private companion object {
         const val MAX_NODES = 600
         const val RELAUNCH_GUARD_MS = 1_200L
-        const val DNS_GUARD_BACK_DEBOUNCE_MS = 900L
+        const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
     }
 }
 
