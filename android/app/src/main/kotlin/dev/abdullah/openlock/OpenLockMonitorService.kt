@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
@@ -42,8 +43,6 @@ class OpenLockMonitorService : Service() {
     @Volatile private var observedForegroundPkg: String? = null
     private var lastNotificationAccessState: String? = null
     @Volatile private var monitorFaulted = false
-    // UsageEvents are read incrementally; a 1 ms overlap protects events sharing a timestamp.
-    private var lastUsageQueryEnd = 0L
     private var lastAccessCheckAt = 0L
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -52,7 +51,6 @@ class OpenLockMonitorService : Service() {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOffAt = System.currentTimeMillis()
                     observedForegroundPkg = null
-                    lastUsageQueryEnd = 0L
                     lastForegroundPkg = null
                     lastStrictLaunchedPkg = null
                     lastLaunchedPkg = null
@@ -253,14 +251,10 @@ class OpenLockMonitorService : Service() {
     /** The latest foreground package. */
     private fun foregroundApp(): String? {
         val end = System.currentTimeMillis()
-        // The first poll (or first poll after screen-off) needs a short history
-        // to discover the app already on screen. Later polls only read events
-        // since the previous query, with a 1 ms overlap for same-time events.
-        val begin = if (lastUsageQueryEnd > 0L) {
-            (lastUsageQueryEnd - EVENT_QUERY_OVERLAP_MS).coerceAtLeast(0L)
-        } else {
-            end - LOOKBACK_MS
-        }
+        // Keep a rolling lookback on every poll. Android may batch or deliver
+        // UsageEvents late, so querying only since the previous poll (with a
+        // tiny overlap) could miss a foreground transition and weaken blocking.
+        val begin = end - LOOKBACK_MS
         val events = usageStatsManager.queryEvents(begin, end)
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
@@ -292,7 +286,6 @@ class OpenLockMonitorService : Service() {
                 observedForegroundPkg = null
             }
         }
-        lastUsageQueryEnd = end
         return observedForegroundPkg
     }
 
@@ -393,7 +386,6 @@ class OpenLockMonitorService : Service() {
         private const val NOTIFICATION_ID = 4711
         private const val POLL_INTERVAL_MS = 300L
         private const val LOOKBACK_MS = 10_000L
-        private const val EVENT_QUERY_OVERLAP_MS = 1L
         private const val ACCESS_CHECK_INTERVAL_MS = 2_000L
         private const val RELAUNCH_GUARD_MS = 1_500L
     }
