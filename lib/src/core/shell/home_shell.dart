@@ -38,7 +38,8 @@ class HomeShell extends StatelessWidget {
               for (final destination in _destinations)
                 Expanded(child: _NavigationItem(
                   destination: destination,
-                  selected: current == destination.branch,
+                  selected: current == destination.branch ||
+                      (current == 4 && destination.branch == 3),
                   onTap: () => shell.goBranch(
                     destination.branch,
                     initialLocation: destination.branch == current,
