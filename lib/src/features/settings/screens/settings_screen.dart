@@ -432,7 +432,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           onTap: strictActive || onChanged == null ? null : () => onChanged(!value),
         );
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF15121F) : const Color(0xFFF8F8F4),
       body: SafeArea(
         bottom: false,
         child: PageList(
@@ -908,8 +910,8 @@ class _ProfileRowGroup extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF262A38)
-                : const Color(0xFFE2E8F0),
+                ? const Color(0xFF3A3448)
+                : const Color(0xFFE7E8E9),
           ),
           boxShadow: [
             BoxShadow(
@@ -931,8 +933,8 @@ class _ProfileRowGroup extends StatelessWidget {
                   thickness: 1,
                   indent: 68,
                   color: isDark
-                      ? const Color(0xFF262A38)
-                      : const Color(0xFFF1F5F9),
+                      ? const Color(0xFF302A3A)
+                      : const Color(0xFFF1F0EC),
                 ),
               children[i],
             ],
