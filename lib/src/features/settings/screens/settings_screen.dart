@@ -526,7 +526,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 AppearanceSetting(controller: ref.watch(appearanceProvider)),
               ],
             ),
-            _ProfileSectionLead('Tema aplikasi'),
+            const _ProfileSectionLead('Tema aplikasi'),
             _ProfileRowGroup(
               children: [
                 SettingsTile(
@@ -537,7 +537,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Personalisasi'),
+            const _ProfileSectionLead('Personalisasi'),
             _ProfileRowGroup(
               children: [
                 SettingsTile(
@@ -557,7 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Perlindungan'),
+            const _ProfileSectionLead('Perlindungan'),
             _ProfileRowGroup(
               children: [
                 SettingsTile(
@@ -584,7 +584,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Notifikasi'),
+            const _ProfileSectionLead('Notifikasi'),
             _ProfileRowGroup(
               children: [
                 toggle(
@@ -634,7 +634,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Keamanan'),
+            const _ProfileSectionLead('Keamanan'),
             _ProfileRowGroup(
               children: [
                 SettingsTile(
@@ -731,7 +731,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Deteksi penyusup'),
+            const _ProfileSectionLead('Deteksi penyusup'),
             _ProfileRowGroup(
               children: [
                 toggle(
@@ -750,7 +750,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Lanjutan'),
+            const _ProfileSectionLead('Lanjutan'),
             _ProfileRowGroup(
               children: [
                 toggle(
@@ -767,7 +767,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               ],
             ),
-            _ProfileSectionLead('Pembaruan'),
+            const _ProfileSectionLead('Pembaruan'),
             _ProfileRowGroup(
               children: [
                 if (!kStoreBuild) const _UpdateTiles(),
