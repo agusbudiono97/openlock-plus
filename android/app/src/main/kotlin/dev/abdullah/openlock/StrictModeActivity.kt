@@ -85,6 +85,12 @@ class StrictModeActivity : Activity() {
     }
 
     private fun buildScreen(attempts: Int): View {
+        // Keep the action area outside the ScrollView so the close button is
+        // always visible, even on shorter displays or with larger font scales.
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -94,12 +100,15 @@ class StrictModeActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(12), dp(16), dp(22))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setBackgroundColor(bg)
         }
         scroll.addView(root, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
         // Header chips
@@ -336,11 +345,6 @@ class StrictModeActivity : Activity() {
             isFocusable = true
             setOnClickListener { openHome() }
         }
-        root.addView(primary, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ).apply { topMargin = dp(18) })
-
-        // Opens the OpenLock dashboard only; it does not change protection state.
         val secondary = TextView(this).apply {
             text = "⌁  Lihat Statistik Refleksi Hari Ini"
             textSize = 13f
@@ -353,11 +357,24 @@ class StrictModeActivity : Activity() {
             isFocusable = true
             setOnClickListener { openOpenLockDashboard() }
         }
-        root.addView(secondary, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-        ).apply { topMargin = dp(8) })
 
-        return scroll
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(12))
+            setBackgroundColor(bg)
+            elevation = dp(8).toFloat()
+            addView(primary, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
+            ))
+            addView(secondary, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+            ).apply { topMargin = dp(8) })
+        }
+        container.addView(actions, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        return container
     }
 
     private fun updateTargetLabel(intent: Intent) {
