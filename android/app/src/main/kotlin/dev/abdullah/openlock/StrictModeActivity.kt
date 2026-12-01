@@ -96,7 +96,7 @@ class StrictModeActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(22))
             setBackgroundColor(bg)
         }
-        scroll.addView(root, ScrollView.LayoutParams(
+        scroll.addView(root, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ))
