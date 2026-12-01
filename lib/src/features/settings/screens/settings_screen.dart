@@ -521,13 +521,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   subtitle: Text('Pengaturan perlindungan dikunci sampai waktu komitmen berakhir.'),
                 ),
               ),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 AppearanceSetting(controller: ref.watch(appearanceProvider)),
               ],
             ),
             _ProfileSectionLead('Tema aplikasi'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 SettingsTile(
                   icon: Icons.color_lens_outlined,
@@ -538,7 +538,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Personalisasi'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 SettingsTile(
                   icon: Icons.text_fields_rounded,
@@ -558,7 +558,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Perlindungan'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 SettingsTile(
                   icon: config.dnsGuardActiveAt(DateTime.now())
@@ -585,7 +585,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Notifikasi'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 toggle(
                   icon: Icons.notifications_off_outlined,
@@ -635,7 +635,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Keamanan'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 SettingsTile(
                   icon: Icons.pin_outlined,
@@ -732,7 +732,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Deteksi penyusup'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 toggle(
                   icon: Icons.photo_camera_outlined,
@@ -751,7 +751,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Lanjutan'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 toggle(
                   icon: Icons.warning_amber_outlined,
@@ -768,7 +768,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
             _ProfileSectionLead('Pembaruan'),
-            RowGroup(
+            _ProfileRowGroup(
               children: [
                 if (!kStoreBuild) const _UpdateTiles(),
                 SettingsTile(
@@ -882,6 +882,61 @@ class _ProfileSectionLead extends StatelessWidget {
           fontSize: isDark ? 11 : 12,
           fontWeight: FontWeight.w700,
           letterSpacing: isDark ? 1.0 : 0,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Profile-only grouped card. It intentionally mirrors the supplied HTML
+/// surfaces without changing the shared core_ui widgets used by other screens.
+class _ProfileRowGroup extends StatelessWidget {
+  const _ProfileRowGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isDark ? const Color(0xFF161820) : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF262A38)
+                : const Color(0xFFE2E8F0),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: .22)
+                  : const Color(0xFF0F172A).withValues(alpha: .035),
+              blurRadius: isDark ? 22 : 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 68,
+                  color: isDark
+                      ? const Color(0xFF262A38)
+                      : const Color(0xFFF1F5F9),
+                ),
+              children[i],
+            ],
+          ],
         ),
       ),
     );
