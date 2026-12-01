@@ -264,7 +264,7 @@ class StrictModeActivity : Activity() {
         attemptsCard.addView(label("UPAYA DICEGAH     ◩", 10f, muted, true), matchWrap())
         attemptCount = label("$attempts Kali", 23f, ink, true).apply { gravity = Gravity.START }
         attemptsCard.addView(attemptCount, matchWrap().apply { topMargin = dp(10) })
-        attemptsCard.addView(label("↗ + 12 hari ini", 10f, green, true).apply {
+        attemptsCard.addView(label("↗ Percobaan tercatat", 10f, green, true).apply {
             gravity = Gravity.START
         }, matchWrap().apply { topMargin = dp(3) })
         val bars = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
