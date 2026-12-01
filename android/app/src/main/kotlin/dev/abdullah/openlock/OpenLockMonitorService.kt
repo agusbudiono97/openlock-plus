@@ -42,6 +42,9 @@ class OpenLockMonitorService : Service() {
     @Volatile private var observedForegroundPkg: String? = null
     private var lastNotificationAccessState: String? = null
     @Volatile private var monitorFaulted = false
+    // UsageEvents are read incrementally; a 1 ms overlap protects events sharing a timestamp.
+    private var lastUsageQueryEnd = 0L
+    private var lastAccessCheckAt = 0L
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -49,6 +52,7 @@ class OpenLockMonitorService : Service() {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOffAt = System.currentTimeMillis()
                     observedForegroundPkg = null
+                    lastUsageQueryEnd = 0L
                     lastForegroundPkg = null
                     lastStrictLaunchedPkg = null
                     lastLaunchedPkg = null
@@ -60,17 +64,17 @@ class OpenLockMonitorService : Service() {
     private val poller = object : Runnable {
         override fun run() {
             try {
+                val recovering = monitorFaulted
                 tick()
-                if (monitorFaulted) {
-                    monitorFaulted = false
-                    runCatching { refreshNotificationIfNeeded() }
+                if (recovering && !monitorFaulted) {
+                    runCatching { refreshNotificationIfNeeded(force = true) }
                 }
             } catch (_: Exception) {
                 // Keep the monitor loop alive, but never leave a healthy-looking
                 // notification while foreground detection is failing.
                 if (!monitorFaulted) {
                     monitorFaulted = true
-                    runCatching { refreshNotificationIfNeeded() }
+                    runCatching { refreshNotificationIfNeeded(force = true) }
                 }
             }
             handler.postDelayed(this, POLL_INTERVAL_MS)
@@ -249,7 +253,14 @@ class OpenLockMonitorService : Service() {
     /** The latest foreground package. */
     private fun foregroundApp(): String? {
         val end = System.currentTimeMillis()
-        val begin = end - LOOKBACK_MS
+        // The first poll (or first poll after screen-off) needs a short history
+        // to discover the app already on screen. Later polls only read events
+        // since the previous query, with a 1 ms overlap for same-time events.
+        val begin = if (lastUsageQueryEnd > 0L) {
+            (lastUsageQueryEnd - EVENT_QUERY_OVERLAP_MS).coerceAtLeast(0L)
+        } else {
+            end - LOOKBACK_MS
+        }
         val events = usageStatsManager.queryEvents(begin, end)
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
@@ -281,6 +292,7 @@ class OpenLockMonitorService : Service() {
                 observedForegroundPkg = null
             }
         }
+        lastUsageQueryEnd = end
         return observedForegroundPkg
     }
 
@@ -314,7 +326,12 @@ class OpenLockMonitorService : Service() {
         return missing.joinToString(" dan ")
     }
 
-    private fun refreshNotificationIfNeeded() {
+    private fun refreshNotificationIfNeeded(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        // Permission state cannot change meaningfully hundreds of times per
+        // second. Check it every 2 seconds; enforcement polling stays at 300 ms.
+        if (!force && now - lastAccessCheckAt < ACCESS_CHECK_INTERVAL_MS) return
+        lastAccessCheckAt = now
         val missing = missingEnforcementAccess()
         val state = "$missing|$monitorFaulted"
         if (state == lastNotificationAccessState) return
@@ -376,6 +393,8 @@ class OpenLockMonitorService : Service() {
         private const val NOTIFICATION_ID = 4711
         private const val POLL_INTERVAL_MS = 300L
         private const val LOOKBACK_MS = 10_000L
+        private const val EVENT_QUERY_OVERLAP_MS = 1L
+        private const val ACCESS_CHECK_INTERVAL_MS = 2_000L
         private const val RELAUNCH_GUARD_MS = 1_500L
     }
 }
