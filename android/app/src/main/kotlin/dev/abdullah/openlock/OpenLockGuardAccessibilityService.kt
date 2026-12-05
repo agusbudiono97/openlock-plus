@@ -100,9 +100,15 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         if (rootPkg != packageName && selfProtectionActive &&
             type == AccessibilityEvent.TYPE_VIEW_CLICKED
         ) {
-            val clickedAction = event.source?.let { source ->
-                source.text?.toString() ?: source.contentDescription?.toString()
-            } ?: event.text?.firstOrNull()?.toString()
+            // XOS launcher context-menu items can expose no label on the
+            // clicked node itself. Inspect its parent chain and, as a
+            // fallback, match the clicked screen position to the visible
+            // action item's bounds. Do not infer the action merely because
+            // Hide is present elsewhere in the open menu (e.g. Share click).
+            val clickedAction = resolveClickedLauncherAction(
+                event = event,
+                root = root,
+            )
             if (OpenLockSelfProtectionGuard.isLauncherProtectionActionForOwnApp(
                     nodes = nodes,
                     clickedAction = clickedAction,
@@ -110,8 +116,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                     ownPackage = packageName,
                 )
             ) {
-                val key = if (clickedAction?.contains("sembunyikan", ignoreCase = true) == true ||
-                    clickedAction?.contains("hide", ignoreCase = true) == true
+                val key = if (clickedAction?.let {
+                        it.contains("sembunyikan", ignoreCase = true) ||
+                            it.contains("hide", ignoreCase = true)
+                    } == true
                 ) "xos-launcher-hide-own-app" else "xos-launcher-app-info-own-app"
                 showSelfProtectionBarrier(key)
                 return
@@ -313,6 +321,58 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
             }
         }
         return false
+    }
+
+    private fun resolveClickedLauncherAction(
+        event: AccessibilityEvent,
+        root: AccessibilityNodeInfo,
+    ): String? {
+        val source = event.source
+        val sourceTexts = ArrayList<String>()
+        var current = source
+        var depth = 0
+        while (current != null && depth < 5) {
+            current.text?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+            current.contentDescription?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+            current = current.parent
+            depth++
+        }
+        event.text?.forEach { value ->
+            value?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+        }
+        val actionPattern = Regex(
+            "sembunyikan aplikasi ini|sembunyikan aplikasi|hide this app|hide app|info aplikasi|info app|app info|application info",
+            RegexOption.IGNORE_CASE,
+        )
+        sourceTexts.firstOrNull { actionPattern.containsMatchIn(it) }?.let { return it }
+
+        // Some XOS launcher versions report a textless clicked child while
+        // keeping the visible label on a sibling/accessibility wrapper.
+        // Resolve only the action node whose bounds contain the tap point.
+        val clicked = source ?: return null
+        val clickBounds = android.graphics.Rect()
+        clicked.getBoundsInScreen(clickBounds)
+        if (clickBounds.isEmpty) return null
+        val centerX = clickBounds.centerX()
+        val centerY = clickBounds.centerY()
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < MAX_NODES) {
+            val node = pending.removeLast()
+            visited++
+            val label = node.text?.toString()
+                ?: node.contentDescription?.toString()
+            if (label != null && actionPattern.containsMatchIn(label)) {
+                val actionBounds = android.graphics.Rect()
+                node.getBoundsInScreen(actionBounds)
+                if (actionBounds.contains(centerX, centerY)) return label
+            }
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let(pending::addLast)
+            }
+        }
+        return null
     }
 
     private fun showSelfProtectionBarrier(key: String) {
