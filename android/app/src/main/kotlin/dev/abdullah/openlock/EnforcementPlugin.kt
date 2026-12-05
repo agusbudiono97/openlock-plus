@@ -143,6 +143,12 @@ class EnforcementPlugin(private val activity: Activity) :
                 deactivateDeviceAdmin()
                 result.success(null)
             }
+            "getSelfProtectionDiagnostics" ->
+                replyFrom(storeExecutor, result) { SelfProtectionDiagnostics.read(this) }
+            "clearSelfProtectionDiagnostics" -> replyFrom(storeExecutor, result) {
+                SelfProtectionDiagnostics.clear(this)
+                null
+            }
             "getIntruderRecords" ->
                 replyFrom(storeExecutor, result) { store.intruderRecords() }
             "deleteIntruderRecord" -> {
