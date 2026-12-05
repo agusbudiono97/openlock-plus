@@ -79,6 +79,22 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
             rootPkg != packageName &&
             isOwnAppRowSelected(root, ownLabel, packageName)
 
+        // Some XOS launcher versions do not expose the long-press menu
+        // selection as TYPE_VIEW_CLICKED. They hand off directly to an
+        // intermediate XHide page naming the app being hidden. Intercept
+        // that exact OpenLock + XHide + hide-intent screen on window/content
+        // events, before the user can confirm the hide operation.
+        if (rootPkg != packageName && selfProtectionActive &&
+            OpenLockSelfProtectionGuard.isXHideHandoffForOwnApp(
+                nodes = nodes,
+                ownLabel = ownLabel,
+                ownPackage = packageName,
+            )
+        ) {
+            showSelfProtectionBarrier("xos-xhide-handoff-own-app")
+            return
+        }
+
         // XHide / Phone Master: browsing remains allowed. Intercept only when
         // the checkbox in OpenLock's own row is checked and a confirmation
         // action is present in the selection window.
