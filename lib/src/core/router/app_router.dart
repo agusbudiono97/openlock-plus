@@ -21,6 +21,7 @@ import 'package:openlock/src/features/settings/screens/about_screen.dart';
 import 'package:openlock/src/features/settings/screens/change_pin_screen.dart';
 import 'package:openlock/src/features/settings/screens/relock_settings_screen.dart';
 import 'package:openlock/src/features/settings/screens/settings_screen.dart';
+import 'package:openlock/src/features/settings/screens/self_protection_diagnostics_screen.dart';
 
 abstract final class AppRoutes {
   static const String splash = '/';
@@ -39,6 +40,7 @@ abstract final class AppRoutes {
   static const String changePin = '/change-pin';
   static const String relock = '/relock';
   static const String about = '/about';
+  static const String selfProtectionDiagnostics = '/self-protection-diagnostics';
   static const String backup = '/backup';
   static const String strictMode = '/strict-mode';
   static const String dnsGuard = '/dns-guard';
@@ -152,6 +154,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.about,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.selfProtectionDiagnostics,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const SelfProtectionDiagnosticsScreen(),
       ),
       GoRoute(
         path: AppRoutes.backup,
