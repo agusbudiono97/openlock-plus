@@ -60,6 +60,34 @@ object OpenLockSelfProtectionGuard {
     }
 
     /**
+     * Detects the XOS XHide hand-off page opened specifically for OpenLock.
+     *
+     * On some XOS launchers, tapping "Hide this app" does not expose a
+     * TYPE_VIEW_CLICKED event to Accessibility. Instead it opens an
+     * intermediate XHide page whose heading names the app being hidden.
+     * Block that narrowly-scoped hand-off page before the user can continue;
+     * merely opening XHide or browsing its general app list remains allowed.
+     */
+    fun isXHideHandoffForOwnApp(
+        nodes: List<ScreenNode>,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val texts = nodes.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+        val hasOwnIdentity = texts.any { isOwnIdentity(it, ownLabel, ownPackage) }
+        if (!hasOwnIdentity) return false
+
+        val normalized = texts.map(::normalize)
+        val hasXHideContext = normalized.any { text ->
+            text.contains("xhide") || text.contains("x hide")
+        }
+        val hasHideIntent = normalized.any { text ->
+            text.contains("sembunyikan") || text.contains("hide")
+        }
+        return hasXHideContext && hasHideIntent
+    }
+
+    /**
      * Detects a launcher context-menu action against OpenLock's icon.
      * The caller passes the clicked menu item's text, and the active window
      * must also contain OpenLock's own label/package.
