@@ -108,4 +108,100 @@ class DnsSettingsGuardTest {
             ),
         )
     }
+
+    @Test
+    fun blocksChromeOnlyWhenSecureDnsMasterSwitchIsTurnedOn() {
+        val page = listOf(
+            ScreenNode("chrome:id/title", "Gunakan DNS aman"),
+            ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
+            ScreenNode("chrome:id/option", "Pilih penyedia lain"),
+        )
+        assertTrue(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/switch", "android.widget.Switch", true,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/switch", "android.widget.Switch", false,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.android.chrome", page, "chrome:id/other", "android.widget.TextView", true,
+            ),
+        )
+    }
+
+    @Test
+    fun blocksQuettaOnlyWhenSecureDnsMasterSwitchIsTurnedOn() {
+        val page = listOf(
+            ScreenNode("quetta:id/title", "DNS Aman"),
+            ScreenNode(
+                "quetta:id/summary",
+                "Menentukan cara terhubung ke situs web melalui koneksi yang aman.",
+            ),
+        )
+        assertTrue(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "net.quetta.browser", page, "quetta:id/toggle", "android.widget.Switch", true,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "net.quetta.browser", page, "quetta:id/toggle", "android.widget.Switch", false,
+            ),
+        )
+    }
+
+    @Test
+    fun detectsEnabledMasterSecureDnsSwitchOnContentChange() {
+        val chrome = listOf(
+            ScreenNode("chrome:id/title", "Gunakan DNS aman"),
+            ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
+            ScreenNode("chrome:id/option", "Pilih penyedia lain"),
+            ScreenNode("chrome:id/switch", null, isChecked = true, className = "android.widget.Switch"),
+        )
+        assertTrue(DnsSettingsGuard.isBrowserSecureDnsEnabled("com.android.chrome", chrome))
+
+        val quetta = listOf(
+            ScreenNode("quetta:id/title", "DNS Aman"),
+            ScreenNode("quetta:id/summary", "Menentukan cara terhubung ke situs web melalui koneksi yang aman."),
+            ScreenNode("quetta:id/toggle", null, isChecked = true, className = "android.widget.Switch"),
+        )
+        assertTrue(DnsSettingsGuard.isBrowserSecureDnsEnabled("net.quetta.browser", quetta))
+    }
+
+    @Test
+    fun checkedProviderRadioDoesNotCountAsEnabledMasterSwitch() {
+        val page = listOf(
+            ScreenNode("chrome:id/title", "Gunakan DNS aman"),
+            ScreenNode("chrome:id/option", "Gunakan penyedia layanan saat ini"),
+            ScreenNode("chrome:id/option", "Pilih penyedia lain"),
+            ScreenNode("chrome:id/provider_radio", "Penyedia pilihan", isChecked = true, className = "android.widget.RadioButton"),
+        )
+        assertFalse(DnsSettingsGuard.isBrowserSecureDnsEnabled("com.android.chrome", page))
+    }
+
+    @Test
+    fun doesNotBlockOtherBrowserSettingsOrUnsupportedBrowsers() {
+        val unrelated = listOf(
+            ScreenNode("view:id/title", "DNS Aman"),
+            ScreenNode("view:id/summary", "Menentukan cara terhubung ke situs web melalui koneksi yang aman."),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "net.quetta.browser",
+                listOf(ScreenNode("view:id/title", "Pengaturan Unduhan")),
+                "view:id/switch", "android.widget.Switch", true,
+            ),
+        )
+        assertFalse(
+            DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                "com.example.otherbrowser", unrelated,
+                "view:id/switch", "android.widget.Switch", true,
+            ),
+        )
+    }
+
 }

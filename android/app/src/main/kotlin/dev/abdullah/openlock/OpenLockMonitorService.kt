@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
@@ -42,6 +43,8 @@ class OpenLockMonitorService : Service() {
     @Volatile private var observedForegroundPkg: String? = null
     private var lastNotificationAccessState: String? = null
     @Volatile private var monitorFaulted = false
+    private var lastAccessCheckAt = 0L
+    private var lastAccessibilityLossBarrierAt = 0L
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -60,17 +63,17 @@ class OpenLockMonitorService : Service() {
     private val poller = object : Runnable {
         override fun run() {
             try {
+                val recovering = monitorFaulted
                 tick()
-                if (monitorFaulted) {
-                    monitorFaulted = false
-                    runCatching { refreshNotificationIfNeeded() }
+                if (recovering && !monitorFaulted) {
+                    runCatching { refreshNotificationIfNeeded(force = true) }
                 }
             } catch (_: Exception) {
                 // Keep the monitor loop alive, but never leave a healthy-looking
                 // notification while foreground detection is failing.
                 if (!monitorFaulted) {
                     monitorFaulted = true
-                    runCatching { refreshNotificationIfNeeded() }
+                    runCatching { refreshNotificationIfNeeded(force = true) }
                 }
             }
             handler.postDelayed(this, POLL_INTERVAL_MS)
@@ -135,6 +138,17 @@ class OpenLockMonitorService : Service() {
 
     private fun tick() {
         refreshNotificationIfNeeded()
+        // Independent backstop: XOS XHide can revoke this app's Accessibility
+        // binding when it hides OpenLock. The foreground monitor remains a
+        // separate process path and raises the barrier while protection is
+        // active. It cannot re-enable Accessibility on the user's behalf.
+        if (hasActiveSelfProtection() && !isGuardAccessibilityEnabled()) {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if (nowElapsed - lastAccessibilityLossBarrierAt >= ACCESSIBILITY_LOSS_BARRIER_INTERVAL_MS) {
+                lastAccessibilityLossBarrierAt = nowElapsed
+                launchStrictMode("openlock-accessibility-disabled")
+            }
+        }
         val current = foregroundApp() ?: return
         val now = System.currentTimeMillis()
 
@@ -249,6 +263,9 @@ class OpenLockMonitorService : Service() {
     /** The latest foreground package. */
     private fun foregroundApp(): String? {
         val end = System.currentTimeMillis()
+        // Keep a rolling lookback on every poll. Android may batch or deliver
+        // UsageEvents late, so querying only since the previous poll (with a
+        // tiny overlap) could miss a foreground transition and weaken blocking.
         val begin = end - LOOKBACK_MS
         val events = usageStatsManager.queryEvents(begin, end)
         val event = UsageEvents.Event()
@@ -284,6 +301,20 @@ class OpenLockMonitorService : Service() {
         return observedForegroundPkg
     }
 
+    private fun hasActiveSelfProtection(): Boolean =
+        store.strictModeActive() || store.dnsGuardActive() ||
+            (store.pinHash() != null && store.preventUninstall())
+
+    private fun isGuardAccessibilityEnabled(): Boolean {
+        val expected = android.content.ComponentName(
+            this, OpenLockGuardAccessibilityService::class.java
+        ).flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
     /**
      * Detect permissions that are essential for foreground-app enforcement.
      * Android can revoke these while Strict Mode is active; the persistent
@@ -314,7 +345,12 @@ class OpenLockMonitorService : Service() {
         return missing.joinToString(" dan ")
     }
 
-    private fun refreshNotificationIfNeeded() {
+    private fun refreshNotificationIfNeeded(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        // Permission state cannot change meaningfully hundreds of times per
+        // second. Check it every 2 seconds; enforcement polling stays at 300 ms.
+        if (!force && now - lastAccessCheckAt < ACCESS_CHECK_INTERVAL_MS) return
+        lastAccessCheckAt = now
         val missing = missingEnforcementAccess()
         val state = "$missing|$monitorFaulted"
         if (state == lastNotificationAccessState) return
@@ -376,6 +412,8 @@ class OpenLockMonitorService : Service() {
         private const val NOTIFICATION_ID = 4711
         private const val POLL_INTERVAL_MS = 300L
         private const val LOOKBACK_MS = 10_000L
+        private const val ACCESS_CHECK_INTERVAL_MS = 2_000L
+        private const val ACCESSIBILITY_LOSS_BARRIER_INTERVAL_MS = 1_200L
         private const val RELAUNCH_GUARD_MS = 1_500L
     }
 }
