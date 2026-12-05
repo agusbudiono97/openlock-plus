@@ -32,29 +32,27 @@ class _OpenLockAppState extends ConsumerState<OpenLockApp> {
   ThemeData _motionTheme(Brightness brightness) {
     final base = AppTheme.seeded(brightness, _palette.seed);
     final scheme = base.colorScheme.copyWith(
-      secondary: const Color(0xFF7B61FF),
-      tertiary: const Color(0xFF22C55E),
-      primary: brightness == Brightness.light
-          ? const Color(0xFFFF8A3D)
-          : base.colorScheme.primary,
+      secondary: const Color(0xFFFFA51F),
+      tertiary: const Color(0xFFED6F83),
+      primary: const Color(0xFFFFA51F),
       surface: brightness == Brightness.light
           ? const Color(0xFFFFFFFF)
-          : base.colorScheme.surface,
+          : const Color(0xFF211D2D),
       onSurface: brightness == Brightness.light
-          ? const Color(0xFF1F2937)
-          : base.colorScheme.onSurface,
+          ? const Color(0xFF171923)
+          : const Color(0xFFF4F0FA),
       onSurfaceVariant: brightness == Brightness.light
-          ? const Color(0xFF475569)
-          : base.colorScheme.onSurfaceVariant,
+          ? const Color(0xFF596171)
+          : const Color(0xFFB7AEC6),
       outlineVariant: brightness == Brightness.light
-          ? const Color(0xFFE2E8F0)
-          : base.colorScheme.outlineVariant,
+          ? const Color(0xFFE7E8E9)
+          : const Color(0xFF3A3448),
     );
     return base.copyWith(
       colorScheme: scheme,
       scaffoldBackgroundColor: brightness == Brightness.dark
-          ? const Color(0xFF10151B)
-          : const Color(0xFFF6F8FC),
+          ? const Color(0xFF15121F)
+          : const Color(0xFFF8F8F4),
       // Material's forward transition gives pushed pages a short, coherent
       // entrance without changing navigation or page state.
       pageTransitionsTheme: const PageTransitionsTheme(

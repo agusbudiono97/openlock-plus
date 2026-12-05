@@ -1,0 +1,88 @@
+package dev.abdullah.openlock
+
+/**
+ * Protects OpenLock against XOS self-hide flows without blocking XHide,
+ * Phone Master, or launcher menus globally. A match always requires the
+ * OpenLock identity in the same visible window.
+ */
+object OpenLockSelfProtectionGuard {
+    private val selectionMarkers = listOf(
+        "xhide",
+        "tidak ada yang dipilih",
+        "dipilih",
+        "selected",
+        "pilih aplikasi",
+        "select apps",
+        "sembunyikan aplikasi",
+        "hide apps",
+        "privasi",
+    )
+
+    private val hideActions = listOf(
+        "sembunyikan aplikasi ini",
+        "sembunyikan aplikasi",
+        "hide this app",
+        "hide app",
+    )
+
+    private val appInfoActions = listOf(
+        "info aplikasi",
+        "info app",
+        "app info",
+        "application info",
+    )
+
+    /**
+     * Detects the XOS XHide / app-picker confirmation window only after
+     * OpenLock's own row has actually become selected. Merely opening XHide
+     * or browsing its list remains allowed.
+     */
+    fun isXHideSelectionForOwnApp(
+        nodes: List<ScreenNode>,
+        ownLabel: String,
+        ownPackage: String,
+        ownRowSelected: Boolean = false,
+    ): Boolean {
+        val texts = nodes.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+        val normalized = texts.map(::normalize)
+        val ownSelected = nodes.any { node ->
+            val text = node.text?.trim() ?: return@any false
+            isOwnIdentity(text, ownLabel, ownPackage) &&
+                (node.isChecked || node.isSelected || node.insideSelectedContainer)
+        }
+        if (!ownSelected && !ownRowSelected) return false
+
+        val hasSelectionContext = normalized.any { text ->
+            selectionMarkers.any { marker -> text.contains(marker) }
+        }
+        val hasConfirmAction = normalized.any { it == "oke" || it == "ok" || it == "done" }
+        return hasSelectionContext && hasConfirmAction
+    }
+
+    /**
+     * Detects a launcher context-menu action against OpenLock's icon.
+     * The caller passes the clicked menu item's text, and the active window
+     * must also contain OpenLock's own label/package.
+     */
+    fun isLauncherProtectionActionForOwnApp(
+        nodes: List<ScreenNode>,
+        clickedAction: String?,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val action = normalize(clickedAction ?: return false)
+        val isProtectedAction = (hideActions + appInfoActions).any { action.contains(it) }
+        if (!isProtectedAction) return false
+
+        return nodes.any { node ->
+            val text = node.text?.trim() ?: return@any false
+            isOwnIdentity(text, ownLabel, ownPackage)
+        }
+    }
+
+    private fun isOwnIdentity(text: String, label: String, pkg: String): Boolean =
+        text == pkg || text.equals(label, ignoreCase = true)
+
+    private fun normalize(value: String): String =
+        value.lowercase().replace(Regex("\\s+"), " ").trim()
+}

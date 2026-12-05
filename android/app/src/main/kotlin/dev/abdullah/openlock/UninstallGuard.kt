@@ -9,32 +9,39 @@ data class ScreenNode(
     val isChecked: Boolean = false,
     val isSelected: Boolean = false,
     val insideSelectedContainer: Boolean = false,
+    val className: String? = null,
 )
 
 /**
- * Decides whether the active window is an OS screen *about OpenLock itself*
- * that could remove it: its App info page (and sub-pages), its uninstall
- * confirmation, or the device-admin deactivation screen naming it. Mirror of
- * the Dart `UninstallGuard`.
- *
- * Screens are identified by what they show, never by activity class alone:
- * the same Settings activities and installer dialogs serve every app, and
- * lists that merely contain OpenLock's row (Apps list, Settings search
- * results, the device-admin list) must not match.
+ * Detects OS screens that can remove or deactivate OpenLock. Package-installer
+ * windows must explicitly show uninstall intent; merely naming OpenLock is
+ * insufficient because Android also names the app in a normal update prompt.
  */
 object UninstallGuard {
 
     const val SETTINGS_PACKAGE = "com.android.settings"
 
-    /** Resource-id suffixes of the single-app header in Settings: the App info
-     *  header (SettingsLib EntityHeaderController, used by AOSP and One UI) and
-     *  the device-admin activate/deactivate screen's app name. */
     private val HEADER_ID_SUFFIXES = listOf(
         ":id/entity_header_title",
         ":id/admin_name",
     )
 
     private const val DEVICE_ADMIN_ADD_CLASS = "deviceadminadd"
+
+    /** Visible phrases that indicate an actual uninstall/removal confirmation. */
+    private val UNINSTALL_INTENT_PHRASES = listOf(
+        "uninstall",
+        "uninstal",
+        "remove app",
+        "remove this app",
+        "delete app",
+        "delete this app",
+        "hapus aplikasi",
+        "menghapus aplikasi",
+        "copot pemasangan",
+        "copot aplikasi",
+        "pencopotan",
+    )
 
     /** Packages whose windows can host a screen that removes OpenLock. */
     fun isCandidatePackage(pkg: String): Boolean =
@@ -45,12 +52,6 @@ object UninstallGuard {
             pkg == "com.google.android.packageinstaller" ||
             pkg.endsWith(".packageinstaller")
 
-    /**
-     * [windowPackage]/[windowClass] come from the latest window-state change;
-     * [nodes] is the active window's flattened tree; [ownLabel] is OpenLock's
-     * label from PackageManager in the current locale (the same string the OS
-     * screens render) and [ownPackage] its package name.
-     */
     fun isAboutOwnApp(
         windowPackage: String,
         windowClass: String?,
@@ -58,10 +59,15 @@ object UninstallGuard {
         ownLabel: String,
         ownPackage: String,
     ): Boolean {
-        // The uninstaller dialog only ever concerns one app; it names it in the
-        // title (AOSP) or message (One UI).
         if (isPackageInstaller(windowPackage)) {
-            return nodes.any { mentions(it.text, ownLabel, ownPackage) }
+            val namesOpenLock = nodes.any { mentions(it.text, ownLabel, ownPackage) }
+            val confirmsUninstall = nodes.any { node ->
+                val text = node.text?.lowercase()?.trim().orEmpty()
+                UNINSTALL_INTENT_PHRASES.any { phrase -> text.contains(phrase) }
+            }
+            // Update/install prompts also mention the app. Only an explicit
+            // uninstall/removal phrase may activate this anti-uninstall guard.
+            return namesOpenLock && confirmsUninstall
         }
         if (windowPackage != SETTINGS_PACKAGE) return false
 
@@ -73,8 +79,6 @@ object UninstallGuard {
         }
         if (headerNamesUs) return true
 
-        // DeviceAdminAdd is a single-app screen; its body text names the admin
-        // app even where the OEM layout lacks the AOSP header id.
         val isDeviceAdminAdd =
             windowClass?.lowercase()?.contains(DEVICE_ADMIN_ADD_CLASS) == true
         return isDeviceAdminAdd && nodes.any { mentions(it.text, ownLabel, ownPackage) }
@@ -83,8 +87,7 @@ object UninstallGuard {
     private fun sameText(text: String, label: String): Boolean =
         text.trim().equals(label.trim(), ignoreCase = true)
 
-    /** [text] names the app: its package name, or its label as a whole word
-     *  ("OpenLock" in "Uninstall OpenLock?" but not in "OpenLockPro"). */
+    /** [text] names the app: its package name, or its label as a whole word. */
     private fun mentions(text: String?, label: String, pkg: String): Boolean {
         if (text.isNullOrEmpty()) return false
         if (text.contains(pkg)) return true

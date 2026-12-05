@@ -21,7 +21,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private var windowClass: String? = null
     private var lastBarrierKey: String? = null
     private var lastBarrierAt = 0L
+    private var lastDnsGuardKey: String? = null
     private var lastDnsGuardBackAt = 0L
+    private var lastSelfProtectionKey: String? = null
+    private var lastSelfProtectionAt = 0L
     private lateinit var store: ConfigStore
 
     override fun onServiceConnected() {
@@ -47,7 +50,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                 showStrictBarrier(eventPkg, eventPkg)
                 return
             }
-        } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+        } else if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            type != AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
             return
         }
 
@@ -63,6 +69,62 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
 
         val nodes = flatten(root)
+        val ownLabel = applicationInfo.loadLabel(packageManager).toString()
+        val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
+            (store.pinHash() != null && store.preventUninstall())
+        // XOS renders the app label and its checkbox as separate sibling
+        // nodes. Resolve selection from their nearest common row container,
+        // rather than requiring the label node itself to be checked.
+        val ownXHideRowSelected = selfProtectionActive &&
+            rootPkg != packageName &&
+            isOwnAppRowSelected(root, ownLabel, packageName)
+
+        // XHide / Phone Master: browsing remains allowed. Intercept only when
+        // the checkbox in OpenLock's own row is checked and a confirmation
+        // action is present in the selection window.
+        if (rootPkg != packageName && selfProtectionActive &&
+            OpenLockSelfProtectionGuard.isXHideSelectionForOwnApp(
+                nodes = nodes,
+                ownLabel = ownLabel,
+                ownPackage = packageName,
+                ownRowSelected = ownXHideRowSelected,
+            )
+        ) {
+            showSelfProtectionBarrier("xos-xhide-own-app-selected")
+            return
+        }
+
+        // Launcher long-press menu: intercept only the Hide-this-app and
+        // App-info actions when the menu belongs to OpenLock's own icon.
+        // Other apps and other launcher menu actions remain untouched.
+        if (rootPkg != packageName && selfProtectionActive &&
+            type == AccessibilityEvent.TYPE_VIEW_CLICKED
+        ) {
+            // XOS launcher context-menu items can expose no label on the
+            // clicked node itself. Inspect its parent chain and, as a
+            // fallback, match the clicked screen position to the visible
+            // action item's bounds. Do not infer the action merely because
+            // Hide is present elsewhere in the open menu (e.g. Share click).
+            val clickedAction = resolveClickedLauncherAction(
+                event = event,
+                root = root,
+            )
+            if (OpenLockSelfProtectionGuard.isLauncherProtectionActionForOwnApp(
+                    nodes = nodes,
+                    clickedAction = clickedAction,
+                    ownLabel = ownLabel,
+                    ownPackage = packageName,
+                )
+            ) {
+                val key = if (clickedAction?.let {
+                        it.contains("sembunyikan", ignoreCase = true) ||
+                            it.contains("hide", ignoreCase = true)
+                    } == true
+                ) "xos-launcher-hide-own-app" else "xos-launcher-app-info-own-app"
+                showSelfProtectionBarrier(key)
+                return
+            }
+        }
 
         // During DNS Guard, put the full-screen commitment barrier over
         // OpenLock's own Accessibility service detail page. The detail page
@@ -75,11 +137,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                 applicationInfo.loadLabel(packageManager).toString(),
             )
         ) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
-                lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-accessibility-disable", packageName)
-            }
+            // Never let a debounce from another guarded screen delay this
+            // barrier. Trigger immediately on entry; only suppress repeated
+            // events for this exact screen for a short 250 ms window.
+            showDnsGuardBarrier("dns-guard-accessibility-disable")
             return
         }
 
@@ -89,11 +150,44 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         if (store.dnsGuardActive() &&
             DnsSettingsGuard.isPrivateDnsScreen(rootPkg, nodes)
         ) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastDnsGuardBackAt >= DNS_GUARD_BACK_DEBOUNCE_MS) {
-                lastDnsGuardBackAt = now
-                showStrictBarrier("dns-guard-private-dns", packageName)
-            }
+            // The first Private DNS screen event must raise the barrier
+            // immediately; a prior Accessibility-settings event must not
+            // consume this screen's protection window.
+            showDnsGuardBarrier("dns-guard-private-dns")
+            return
+        }
+
+        // Browser-owned DNS-over-HTTPS settings bypass Android Private DNS.
+        // If Secure DNS is already enabled, guard the entire dedicated settings
+        // page: reopening it, changing provider mode, or touching another DNS
+        // option must raise the barrier immediately. This also closes the
+        // one-interaction window after returning to Quetta.
+        val clickedNode = event.source
+        val secureDnsPage = DnsSettingsGuard.isBrowserSecureDnsScreen(rootPkg, nodes)
+        val secureDnsAlreadyEnabled = secureDnsPage &&
+            DnsSettingsGuard.isBrowserSecureDnsEnabled(rootPkg, nodes)
+        val browserSecureDnsEnableDetected = store.dnsGuardActive() && when (type) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED ->
+                secureDnsAlreadyEnabled ||
+                    DnsSettingsGuard.isBrowserSecureDnsEnableAttempt(
+                        packageName = rootPkg,
+                        nodes = nodes,
+                        clickedViewId = clickedNode?.viewIdResourceName,
+                        clickedClassName = clickedNode?.className?.toString(),
+                        clickedIsChecked = clickedNode?.isChecked == true,
+                    )
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> secureDnsAlreadyEnabled
+            else -> false
+        }
+        if (browserSecureDnsEnableDetected) {
+            // Do not apply the generic debounce/relaunch throttle here: when
+            // the user reopens a browser DNS page, it must be blocked on entry.
+            showStrictBarrier(
+                "dns-guard-browser-secure-dns-enable",
+                packageName,
+                bypassThrottle = true,
+            )
             return
         }
         if (rootPkg != packageName && (store.strictModeActive() || store.dnsGuardActive()) &&
@@ -159,9 +253,161 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showStrictBarrier(key: String, displayedPackage: String) {
+    /**
+     * XOS XHide places the app label and checkbox in separate child nodes.
+     * Walk up from the exact OpenLock label and inspect only small ancestor
+     * containers; this avoids mistaking another app's checked box elsewhere
+     * in the scrolling list for OpenLock being selected.
+     */
+    private fun isOwnAppRowSelected(
+        root: AccessibilityNodeInfo,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < MAX_NODES) {
+            val node = pending.removeLast()
+            visited++
+            val text = node.text?.toString() ?: node.contentDescription?.toString()
+            if (text != null &&
+                (text.trim().equals(ownLabel, ignoreCase = true) ||
+                    text.trim() == ownPackage)
+            ) {
+                var ancestor = node.parent
+                var depth = 0
+                while (ancestor != null && depth < 5) {
+                    if (subtreeHasOwnIdentityAndChecked(
+                            ancestor, ownLabel, ownPackage, MAX_ROW_NODES
+                        )
+                    ) return true
+                    ancestor = ancestor.parent
+                    depth++
+                }
+                if (node.isChecked || node.isSelected) return true
+            }
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let { pending.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun subtreeHasOwnIdentityAndChecked(
+        container: AccessibilityNodeInfo,
+        ownLabel: String,
+        ownPackage: String,
+        maxNodes: Int,
+    ): Boolean {
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(container)
+        var visited = 0
+        var hasOwnIdentity = false
+        var hasCheckedControl = false
+        while (pending.isNotEmpty()) {
+            if (visited >= maxNodes) return false
+            val node = pending.removeLast()
+            visited++
+            val text = (node.text?.toString() ?: node.contentDescription?.toString())
+                ?.trim()
+            if (text != null &&
+                (text.equals(ownLabel, ignoreCase = true) || text == ownPackage)
+            ) hasOwnIdentity = true
+            if (node.isChecked || node.isSelected) hasCheckedControl = true
+            if (hasOwnIdentity && hasCheckedControl) return true
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let { pending.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun resolveClickedLauncherAction(
+        event: AccessibilityEvent,
+        root: AccessibilityNodeInfo,
+    ): String? {
+        val source = event.source
+        val sourceTexts = ArrayList<String>()
+        var current = source
+        var depth = 0
+        while (current != null && depth < 5) {
+            current.text?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+            current.contentDescription?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+            current = current.parent
+            depth++
+        }
+        event.text?.forEach { value ->
+            value?.toString()?.takeIf(String::isNotBlank)?.let(sourceTexts::add)
+        }
+        val actionPattern = Regex(
+            "sembunyikan aplikasi ini|sembunyikan aplikasi|hide this app|hide app|info aplikasi|info app|app info|application info",
+            RegexOption.IGNORE_CASE,
+        )
+        sourceTexts.firstOrNull { actionPattern.containsMatchIn(it) }?.let { return it }
+
+        // Some XOS launcher versions report a textless clicked child while
+        // keeping the visible label on a sibling/accessibility wrapper.
+        // Resolve only the action node whose bounds contain the tap point.
+        val clicked = source ?: return null
+        val clickBounds = android.graphics.Rect()
+        clicked.getBoundsInScreen(clickBounds)
+        if (clickBounds.isEmpty) return null
+        val centerX = clickBounds.centerX()
+        val centerY = clickBounds.centerY()
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < MAX_NODES) {
+            val node = pending.removeLast()
+            visited++
+            val label = node.text?.toString()
+                ?: node.contentDescription?.toString()
+            if (label != null && actionPattern.containsMatchIn(label)) {
+                val actionBounds = android.graphics.Rect()
+                node.getBoundsInScreen(actionBounds)
+                if (actionBounds.contains(centerX, centerY)) return label
+            }
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let(pending::addLast)
+            }
+        }
+        return null
+    }
+
+    private fun showSelfProtectionBarrier(key: String) {
         val now = SystemClock.elapsedRealtime()
-        if (key == lastBarrierKey && now - lastBarrierAt < RELAUNCH_GUARD_MS) return
+        if (key == lastSelfProtectionKey &&
+            now - lastSelfProtectionAt < SELF_PROTECTION_REPEAT_SUPPRESSION_MS
+        ) return
+        lastSelfProtectionKey = key
+        lastSelfProtectionAt = now
+        // Do not wait behind the general activity relaunch throttle. The
+        // first attempt to hide or inspect OpenLock must be blocked at once.
+        showStrictBarrier(key, packageName, bypassThrottle = true)
+    }
+
+    private fun showDnsGuardBarrier(key: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (key == lastDnsGuardKey &&
+            now - lastDnsGuardBackAt < DNS_GUARD_REPEAT_SUPPRESSION_MS
+        ) return
+        lastDnsGuardKey = key
+        lastDnsGuardBackAt = now
+        // Bypass the general relaunch throttle: DNS protection is an
+        // enforcement path and must not wait behind another screen's launch.
+        showStrictBarrier(key, packageName, bypassThrottle = true)
+    }
+
+    private fun showStrictBarrier(
+        key: String,
+        displayedPackage: String,
+        bypassThrottle: Boolean = false,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        if (!bypassThrottle && key == lastBarrierKey &&
+            now - lastBarrierAt < RELAUNCH_GUARD_MS
+        ) return
         lastBarrierKey = key
         lastBarrierAt = now
 
@@ -196,6 +442,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
                     isChecked = node.isChecked,
                     isSelected = node.isSelected,
                     insideSelectedContainer = inheritedSelected,
+                    className = node.className?.toString(),
                 ),
             )
             for (i in node.childCount - 1 downTo 0) {
@@ -207,8 +454,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val MAX_NODES = 600
+        const val MAX_ROW_NODES = 32
         const val RELAUNCH_GUARD_MS = 1_200L
-        const val DNS_GUARD_BACK_DEBOUNCE_MS = 900L
+        const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
+        const val SELF_PROTECTION_REPEAT_SUPPRESSION_MS = 250L
     }
 }
 
