@@ -72,15 +72,22 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         val ownLabel = applicationInfo.loadLabel(packageManager).toString()
         val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
             (store.pinHash() != null && store.preventUninstall())
+        // XOS renders the app label and its checkbox as separate sibling
+        // nodes. Resolve selection from their nearest common row container,
+        // rather than requiring the label node itself to be checked.
+        val ownXHideRowSelected = selfProtectionActive &&
+            rootPkg != packageName &&
+            isOwnAppRowSelected(root, ownLabel, packageName)
 
-        // XHide / Phone Master: allow the user to browse the feature, but
-        // raise the barrier as soon as OpenLock's own row becomes selected
-        // in a selection list with an explicit confirmation action.
+        // XHide / Phone Master: browsing remains allowed. Intercept only when
+        // the checkbox in OpenLock's own row is checked and a confirmation
+        // action is present in the selection window.
         if (rootPkg != packageName && selfProtectionActive &&
             OpenLockSelfProtectionGuard.isXHideSelectionForOwnApp(
                 nodes = nodes,
                 ownLabel = ownLabel,
                 ownPackage = packageName,
+                ownRowSelected = ownXHideRowSelected,
             )
         ) {
             showSelfProtectionBarrier("xos-xhide-own-app-selected")
@@ -238,6 +245,76 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * XOS XHide places the app label and checkbox in separate child nodes.
+     * Walk up from the exact OpenLock label and inspect only small ancestor
+     * containers; this avoids mistaking another app's checked box elsewhere
+     * in the scrolling list for OpenLock being selected.
+     */
+    private fun isOwnAppRowSelected(
+        root: AccessibilityNodeInfo,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < MAX_NODES) {
+            val node = pending.removeLast()
+            visited++
+            val text = node.text?.toString() ?: node.contentDescription?.toString()
+            if (text != null &&
+                (text.trim().equals(ownLabel, ignoreCase = true) ||
+                    text.trim() == ownPackage)
+            ) {
+                var ancestor = node.parent
+                var depth = 0
+                while (ancestor != null && depth < 5) {
+                    if (subtreeHasOwnIdentityAndChecked(
+                            ancestor, ownLabel, ownPackage, MAX_ROW_NODES
+                        )
+                    ) return true
+                    ancestor = ancestor.parent
+                    depth++
+                }
+                if (node.isChecked || node.isSelected) return true
+            }
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let { pending.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun subtreeHasOwnIdentityAndChecked(
+        container: AccessibilityNodeInfo,
+        ownLabel: String,
+        ownPackage: String,
+        maxNodes: Int,
+    ): Boolean {
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.addLast(container)
+        var visited = 0
+        var hasOwnIdentity = false
+        var hasCheckedControl = false
+        while (pending.isNotEmpty()) {
+            if (visited >= maxNodes) return false
+            val node = pending.removeLast()
+            visited++
+            val text = (node.text?.toString() ?: node.contentDescription?.toString())
+                ?.trim()
+            if (text != null &&
+                (text.equals(ownLabel, ignoreCase = true) || text == ownPackage)
+            ) hasOwnIdentity = true
+            if (node.isChecked || node.isSelected) hasCheckedControl = true
+            if (hasOwnIdentity && hasCheckedControl) return true
+            for (index in node.childCount - 1 downTo 0) {
+                node.getChild(index)?.let { pending.addLast(it) }
+            }
+        }
+        return false
+    }
+
     private fun showSelfProtectionBarrier(key: String) {
         val now = SystemClock.elapsedRealtime()
         if (key == lastSelfProtectionKey &&
@@ -317,6 +394,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val MAX_NODES = 600
+        const val MAX_ROW_NODES = 32
         const val RELAUNCH_GUARD_MS = 1_200L
         const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
         const val SELF_PROTECTION_REPEAT_SUPPRESSION_MS = 250L
