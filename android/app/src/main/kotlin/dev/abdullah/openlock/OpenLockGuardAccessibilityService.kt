@@ -23,6 +23,8 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private var lastBarrierAt = 0L
     private var lastDnsGuardKey: String? = null
     private var lastDnsGuardBackAt = 0L
+    private var lastSelfProtectionKey: String? = null
+    private var lastSelfProtectionAt = 0L
     private lateinit var store: ConfigStore
 
     override fun onServiceConnected() {
@@ -67,6 +69,47 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
 
         val nodes = flatten(root)
+        val ownLabel = applicationInfo.loadLabel(packageManager).toString()
+        val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
+            (store.pinHash() != null && store.preventUninstall())
+
+        // XHide / Phone Master: allow the user to browse the feature, but
+        // raise the barrier as soon as OpenLock's own row becomes selected
+        // in a selection list with an explicit confirmation action.
+        if (rootPkg != packageName && selfProtectionActive &&
+            OpenLockSelfProtectionGuard.isXHideSelectionForOwnApp(
+                nodes = nodes,
+                ownLabel = ownLabel,
+                ownPackage = packageName,
+            )
+        ) {
+            showSelfProtectionBarrier("xos-xhide-own-app-selected")
+            return
+        }
+
+        // Launcher long-press menu: intercept only the Hide-this-app and
+        // App-info actions when the menu belongs to OpenLock's own icon.
+        // Other apps and other launcher menu actions remain untouched.
+        if (rootPkg != packageName && selfProtectionActive &&
+            type == AccessibilityEvent.TYPE_VIEW_CLICKED
+        ) {
+            val clickedAction = event.source?.let { source ->
+                source.text?.toString() ?: source.contentDescription?.toString()
+            } ?: event.text?.firstOrNull()?.toString()
+            if (OpenLockSelfProtectionGuard.isLauncherProtectionActionForOwnApp(
+                    nodes = nodes,
+                    clickedAction = clickedAction,
+                    ownLabel = ownLabel,
+                    ownPackage = packageName,
+                )
+            ) {
+                val key = if (clickedAction?.contains("sembunyikan", ignoreCase = true) == true ||
+                    clickedAction?.contains("hide", ignoreCase = true) == true
+                ) "xos-launcher-hide-own-app" else "xos-launcher-app-info-own-app"
+                showSelfProtectionBarrier(key)
+                return
+            }
+        }
 
         // During DNS Guard, put the full-screen commitment barrier over
         // OpenLock's own Accessibility service detail page. The detail page
@@ -195,6 +238,18 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun showSelfProtectionBarrier(key: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (key == lastSelfProtectionKey &&
+            now - lastSelfProtectionAt < SELF_PROTECTION_REPEAT_SUPPRESSION_MS
+        ) return
+        lastSelfProtectionKey = key
+        lastSelfProtectionAt = now
+        // Do not wait behind the general activity relaunch throttle. The
+        // first attempt to hide or inspect OpenLock must be blocked at once.
+        showStrictBarrier(key, packageName, bypassThrottle = true)
+    }
+
     private fun showDnsGuardBarrier(key: String) {
         val now = SystemClock.elapsedRealtime()
         if (key == lastDnsGuardKey &&
@@ -264,6 +319,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         const val MAX_NODES = 600
         const val RELAUNCH_GUARD_MS = 1_200L
         const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
+        const val SELF_PROTECTION_REPEAT_SUPPRESSION_MS = 250L
     }
 }
 
