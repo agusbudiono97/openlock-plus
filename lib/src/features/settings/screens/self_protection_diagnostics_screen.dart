@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// Temporary screen for exporting narrowly-scoped XOS launcher event logs.
 class SelfProtectionDiagnosticsScreen extends StatefulWidget {
@@ -15,6 +19,7 @@ class _SelfProtectionDiagnosticsScreenState
   static const _channel = MethodChannel('openlock/enforcement');
   String _report = 'Memuat log...';
   bool _loading = false;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -55,6 +60,34 @@ class _SelfProtectionDiagnosticsScreenState
     );
   }
 
+  Future<void> _export() async {
+    if (_exporting || _loading) return;
+    setState(() => _exporting = true);
+    try {
+      final directory = await getTemporaryDirectory();
+      final now = DateTime.now();
+      final stamp = '${now.year}${now.month.toString().padLeft(2, '0')}'
+          '${now.day.toString().padLeft(2, '0')}_'
+          '${now.hour.toString().padLeft(2, '0')}'
+          '${now.minute.toString().padLeft(2, '0')}'
+          '${now.second.toString().padLeft(2, '0')}';
+      final file = File('${directory.path}/OpenLock-diagnostik-$stamp.txt');
+      await file.writeAsString(_report, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'text/plain')],
+        text: 'Laporan diagnostik launcher OpenLock',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengekspor laporan: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -77,7 +110,7 @@ class _SelfProtectionDiagnosticsScreenState
                 '2. Uji Info aplikasi dari ikon OpenLock.\n'
                 '3. Kembali, lalu uji Sembunyikan Aplikasi Ini. '
                 'Jangan tekan konfirmasi di XHide.\n'
-                '4. Buka halaman ini lagi dan salin log.',
+                '4. Buka halaman ini lagi, lalu ekspor file laporan.',
                 style: TextStyle(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
@@ -102,11 +135,25 @@ class _SelfProtectionDiagnosticsScreenState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: _loading || _exporting ? null : _export,
+                icon: _exporting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.file_download_outlined),
+                label: Text(
+                  _exporting ? 'Menyiapkan file...' : 'Ekspor laporan (.txt)',
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextButton.icon(
                 onPressed: _loading ? null : _copy,
                 icon: const Icon(Icons.copy),
-                label: const Text('Salin log diagnostik'),
+                label: const Text('Salin teks (alternatif)'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.all(12),
