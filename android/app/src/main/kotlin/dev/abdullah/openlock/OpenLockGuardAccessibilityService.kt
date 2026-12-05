@@ -70,6 +70,27 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
 
         val nodes = flatten(root)
         val ownLabel = applicationInfo.loadLabel(packageManager).toString()
+        if (nodes.any { node ->
+                val value = node.text?.trim()
+                value != null && (value.equals(ownLabel, ignoreCase = true) ||
+                    value == packageName ||
+                    value.contains("sembunyikan aplikasi", ignoreCase = true) ||
+                    value.contains("hide this app", ignoreCase = true) ||
+                    value.contains("info aplikasi", ignoreCase = true) ||
+                    value.contains("app info", ignoreCase = true) ||
+                    value.contains("xhide", ignoreCase = true))
+            }) {
+            SelfProtectionDiagnostics.record(
+                context = this,
+                eventType = type,
+                eventPackage = eventPkg,
+                eventClass = event.className?.toString(),
+                rootPackage = rootPkg,
+                rootClass = root.className?.toString(),
+                nodes = nodes,
+                clickedSource = event.source,
+            )
+        }
         val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
             (store.pinHash() != null && store.preventUninstall())
         // XOS renders the app label and its checkbox as separate sibling
