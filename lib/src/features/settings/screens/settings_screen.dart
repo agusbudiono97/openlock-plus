@@ -774,6 +774,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               children: [
                 if (!kStoreBuild) const _UpdateTiles(),
                 SettingsTile(
+                  icon: Icons.bug_report_outlined,
+                  title: 'Diagnostik launcher (sementara)',
+                  subtitle: 'Rekam dan salin event Info aplikasi / XHide',
+                  onTap: () => context.push(AppRoutes.selfProtectionDiagnostics),
+                ),
+                SettingsTile(
                   icon: Icons.info_outline,
                   title: 'Tentang aplikasi',
                   onTap: () => context.push(AppRoutes.about),
