@@ -44,6 +44,7 @@ class OpenLockMonitorService : Service() {
     private var lastNotificationAccessState: String? = null
     @Volatile private var monitorFaulted = false
     private var lastAccessCheckAt = 0L
+    private var lastAccessibilityLossBarrierAt = 0L
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -137,6 +138,17 @@ class OpenLockMonitorService : Service() {
 
     private fun tick() {
         refreshNotificationIfNeeded()
+        // Independent backstop: XOS XHide can revoke this app's Accessibility
+        // binding when it hides OpenLock. The foreground monitor remains a
+        // separate process path and raises the barrier while protection is
+        // active. It cannot re-enable Accessibility on the user's behalf.
+        if (hasActiveSelfProtection() && !isGuardAccessibilityEnabled()) {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if (nowElapsed - lastAccessibilityLossBarrierAt >= ACCESSIBILITY_LOSS_BARRIER_INTERVAL_MS) {
+                lastAccessibilityLossBarrierAt = nowElapsed
+                launchStrictMode("openlock-accessibility-disabled")
+            }
+        }
         val current = foregroundApp() ?: return
         val now = System.currentTimeMillis()
 
@@ -289,6 +301,20 @@ class OpenLockMonitorService : Service() {
         return observedForegroundPkg
     }
 
+    private fun hasActiveSelfProtection(): Boolean =
+        store.strictModeActive() || store.dnsGuardActive() ||
+            (store.pinHash() != null && store.preventUninstall())
+
+    private fun isGuardAccessibilityEnabled(): Boolean {
+        val expected = android.content.ComponentName(
+            this, OpenLockGuardAccessibilityService::class.java
+        ).flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
     /**
      * Detect permissions that are essential for foreground-app enforcement.
      * Android can revoke these while Strict Mode is active; the persistent
@@ -387,6 +413,7 @@ class OpenLockMonitorService : Service() {
         private const val POLL_INTERVAL_MS = 300L
         private const val LOOKBACK_MS = 10_000L
         private const val ACCESS_CHECK_INTERVAL_MS = 2_000L
+        private const val ACCESSIBILITY_LOSS_BARRIER_INTERVAL_MS = 1_200L
         private const val RELAUNCH_GUARD_MS = 1_500L
     }
 }
