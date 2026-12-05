@@ -41,6 +41,7 @@ object OpenLockSelfProtectionGuard {
         nodes: List<ScreenNode>,
         ownLabel: String,
         ownPackage: String,
+        ownRowSelected: Boolean = false,
     ): Boolean {
         val texts = nodes.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
         val normalized = texts.map(::normalize)
@@ -49,7 +50,7 @@ object OpenLockSelfProtectionGuard {
             isOwnIdentity(text, ownLabel, ownPackage) &&
                 (node.isChecked || node.isSelected || node.insideSelectedContainer)
         }
-        if (!ownSelected) return false
+        if (!ownSelected && !ownRowSelected) return false
 
         val hasSelectionContext = normalized.any { text ->
             selectionMarkers.any { marker -> text.contains(marker) }
