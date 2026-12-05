@@ -8,6 +8,7 @@ on:
       - feature/dns-guard
       - feature/ui-redesign
       - feature/pin-screen-redesign
+      - diagnostics/xos-launcher-events
 
 permissions:
   contents: read
