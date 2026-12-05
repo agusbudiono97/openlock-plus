@@ -144,9 +144,9 @@ class EnforcementPlugin(private val activity: Activity) :
                 result.success(null)
             }
             "getSelfProtectionDiagnostics" ->
-                replyFrom(storeExecutor, result) { SelfProtectionDiagnostics.read(this) }
+                replyFrom(storeExecutor, result) { SelfProtectionDiagnostics.read(activity) }
             "clearSelfProtectionDiagnostics" -> replyFrom(storeExecutor, result) {
-                SelfProtectionDiagnostics.clear(this)
+                SelfProtectionDiagnostics.clear(activity)
                 null
             }
             "getIntruderRecords" ->
