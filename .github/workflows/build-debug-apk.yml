@@ -8,6 +8,7 @@ on:
       - feature/dns-guard
       - feature/ui-redesign
       - feature/pin-screen-redesign
+      - fix/xos-xhide-pre-auth-barrier
 
 permissions:
   contents: read
