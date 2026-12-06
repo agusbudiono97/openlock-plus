@@ -60,6 +60,27 @@ object OpenLockSelfProtectionGuard {
     }
 
     /**
+     * Identifies the XOS launcher long-press popup for OpenLock while the
+     * "Hide this app" action is visible. This only arms a short-lived
+     * transition detector; it does not block the popup itself.
+     */
+    fun isLauncherHideMenuForOwnApp(
+        nodes: List<ScreenNode>,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val hasOwnIdentity = nodes.any { node ->
+            val text = node.text?.trim() ?: return@any false
+            isOwnIdentity(text, ownLabel, ownPackage)
+        }
+        if (!hasOwnIdentity) return false
+        return nodes.any { node ->
+            val text = normalize(node.text ?: return@any false)
+            hideActions.any { text.contains(it) }
+        }
+    }
+
+    /**
      * Detects the XOS XHide hand-off page opened specifically for OpenLock.
      *
      * On some XOS launchers, tapping "Hide this app" does not expose a
