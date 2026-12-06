@@ -39,6 +39,33 @@ class OpenLockSelfProtectionGuardTest {
     }
 
     @Test
+    fun detectsExternalXHideAuthenticationTransitionButNotAppInfoOrLauncher() {
+        assertTrue(
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(
+                "com.xui.xhide", pkg,
+            ),
+        )
+        assertTrue(
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(
+                "com.transsion.zahooc", pkg,
+            ),
+        )
+        assertFalse(
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(
+                "com.android.settings", pkg,
+            ),
+        )
+        assertFalse(
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(
+                "com.transsion.launcher3", pkg,
+            ),
+        )
+        assertFalse(
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(pkg, pkg),
+        )
+    }
+
+    @Test
     fun detectsHideAndAppInfoActionsFromOwnLauncherMenu() {
         val nodes = listOf(ScreenNode(null, "OpenLock"))
         assertTrue(
