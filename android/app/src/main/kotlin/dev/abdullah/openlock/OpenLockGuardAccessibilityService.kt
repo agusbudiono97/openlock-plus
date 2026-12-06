@@ -25,6 +25,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private var lastDnsGuardBackAt = 0L
     private var lastSelfProtectionKey: String? = null
     private var lastSelfProtectionAt = 0L
+    // Correlates the OpenLock long-press menu with the next XHide hand-off.
+    // XOS may omit TYPE_VIEW_CLICKED for the Hide row and may show an
+    // intermediate authentication window before the final XHide page.
+    private var pendingOwnAppXHideUntil = 0L
     private lateinit var store: ConfigStore
 
     override fun onServiceConnected() {
@@ -72,6 +76,61 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         val ownLabel = applicationInfo.loadLabel(packageManager).toString()
         val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
             (store.pinHash() != null && store.preventUninstall())
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (pendingOwnAppXHideUntil > 0L && nowElapsed > pendingOwnAppXHideUntil) {
+            pendingOwnAppXHideUntil = 0L
+        }
+
+        // Arm only for the long-press menu belonging to OpenLock itself.
+        // Do not block merely because the menu is visible: the user may still
+        // choose App info or dismiss it.
+        val ownHideMenuVisible = rootPkg != packageName && selfProtectionActive &&
+            OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(
+                nodes = nodes,
+                ownLabel = ownLabel,
+                ownPackage = packageName,
+            )
+        if (ownHideMenuVisible) {
+            pendingOwnAppXHideUntil = nowElapsed + OWN_APP_XHIDE_PENDING_MS
+        } else if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            pendingOwnAppXHideUntil > 0L
+        ) {
+            val clicked = resolveClickedLauncherAction(event, root)
+            val clickedHide = clicked?.let {
+                it.contains("sembunyikan", ignoreCase = true) ||
+                    it.contains("hide", ignoreCase = true)
+            } == true
+            if (clickedHide && selfProtectionActive) {
+                pendingOwnAppXHideUntil = 0L
+                showSelfProtectionBarrier("xos-launcher-hide-own-app")
+                return
+            }
+            // The Info aplikasi route is explicitly allowed to continue to
+            // Android Settings. Other clearly identified menu actions also
+            // cancel this correlation rather than being mistaken for XHide.
+            if (clicked != null) pendingOwnAppXHideUntil = 0L
+        }
+
+        // Critical XOS behavior: Hide may jump first to a pattern/PIN screen
+        // whose package is not the final XHide package. Intercept the first
+        // external window transition after the OpenLock menu disappears.
+        // Keep the correlation through unknown intermediate windows instead
+        // of clearing it on the first package we do not recognize.
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pendingOwnAppXHideUntil >= nowElapsed &&
+            pendingOwnAppXHideUntil > 0L &&
+            !ownHideMenuVisible &&
+            OpenLockSelfProtectionGuard.isExternalHideFlowWindow(
+                rootPackage = rootPkg,
+                ownPackage = packageName,
+            ) &&
+            selfProtectionActive
+        ) {
+            pendingOwnAppXHideUntil = 0L
+            showSelfProtectionBarrier("xos-xhide-pre-authentication")
+            return
+        }
         // XOS renders the app label and its checkbox as separate sibling
         // nodes. Resolve selection from their nearest common row container,
         // rather than requiring the label node itself to be checked.
@@ -474,6 +533,7 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         const val RELAUNCH_GUARD_MS = 1_200L
         const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
         const val SELF_PROTECTION_REPEAT_SUPPRESSION_MS = 250L
+        const val OWN_APP_XHIDE_PENDING_MS = 5_000L
     }
 }
 
