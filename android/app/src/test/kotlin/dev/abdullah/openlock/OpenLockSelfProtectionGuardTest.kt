@@ -39,6 +39,38 @@ class OpenLockSelfProtectionGuardTest {
     }
 
     @Test
+    fun armsOnlyForOwnLauncherMenuContainingHideAction() {
+        assertTrue(
+            OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(
+                listOf(
+                    ScreenNode(null, "OpenLock"),
+                    ScreenNode(null, "Sembunyikan Aplikasi Ini"),
+                    ScreenNode(null, "Info aplikasi"),
+                ),
+                label,
+                pkg,
+            ),
+        )
+        assertFalse(
+            OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(
+                listOf(
+                    ScreenNode(null, "Chrome"),
+                    ScreenNode(null, "Sembunyikan Aplikasi Ini"),
+                ),
+                label,
+                pkg,
+            ),
+        )
+        assertFalse(
+            OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(
+                listOf(ScreenNode(null, "OpenLock"), ScreenNode(null, "Info aplikasi")),
+                label,
+                pkg,
+            ),
+        )
+    }
+
+    @Test
     fun detectsHideAndAppInfoActionsFromOwnLauncherMenu() {
         val nodes = listOf(ScreenNode(null, "OpenLock"))
         assertTrue(
