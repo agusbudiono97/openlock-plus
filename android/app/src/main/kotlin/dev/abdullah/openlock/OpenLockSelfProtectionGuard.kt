@@ -59,6 +59,23 @@ object OpenLockSelfProtectionGuard {
         return hasSelectionContext && hasConfirmAction
     }
 
+
+    /**
+     * Arms the short-lived correlation only when the visible launcher menu
+     * identifies OpenLock and exposes its explicit Hide action.
+     */
+    fun isLauncherHideMenuForOwnApp(
+        nodes: List<ScreenNode>,
+        ownLabel: String,
+        ownPackage: String,
+    ): Boolean {
+        val texts = nodes.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+        val hasOwnIdentity = texts.any { isOwnIdentity(it, ownLabel, ownPackage) }
+        if (!hasOwnIdentity) return false
+        val normalized = texts.map(::normalize)
+        return normalized.any { text -> hideActions.any { text.contains(it) } }
+    }
+
     /**
      * A pending Hide action has left the launcher and entered an external
      * authentication / XHide flow. The authentication package can vary by
