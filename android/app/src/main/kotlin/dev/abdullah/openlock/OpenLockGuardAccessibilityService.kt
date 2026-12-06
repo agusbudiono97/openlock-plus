@@ -25,6 +25,10 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     private var lastDnsGuardBackAt = 0L
     private var lastSelfProtectionKey: String? = null
     private var lastSelfProtectionAt = 0L
+    // Short-lived correlation: XOS does not emit TYPE_VIEW_CLICKED for its
+    // Hide-this-app menu item, so pair the visible OpenLock popup with the
+    // immediate hand-off into XHide. Never persist this state across service restarts.
+    private var pendingOwnAppXHideUntil = 0L
     private lateinit var store: ConfigStore
 
     override fun onServiceConnected() {
@@ -72,6 +76,51 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         val ownLabel = applicationInfo.loadLabel(packageManager).toString()
         val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
             (store.pinHash() != null && store.preventUninstall())
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (pendingOwnAppXHideUntil > 0L && nowElapsed > pendingOwnAppXHideUntil) {
+            pendingOwnAppXHideUntil = 0L
+        }
+
+        // The XOS launcher omits TYPE_VIEW_CLICKED for "Sembunyikan Aplikasi Ini".
+        // Arm only while the visible long-press popup belongs to OpenLock and
+        // actually contains that action. A subsequent XHide hand-off consumes
+        // the marker; unrelated windows and explicit clicks on other actions clear it.
+        if (rootPkg != packageName && selfProtectionActive &&
+            OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(
+                nodes = nodes,
+                ownLabel = ownLabel,
+                ownPackage = packageName,
+            )
+        ) {
+            pendingOwnAppXHideUntil = nowElapsed + OWN_APP_XHIDE_PENDING_MS
+        } else if (type == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            pendingOwnAppXHideUntil > 0L
+        ) {
+            val clicked = resolveClickedLauncherAction(event, root)
+            val clickedHide = clicked?.let {
+                it.contains("sembunyikan", ignoreCase = true) ||
+                    it.contains("hide", ignoreCase = true)
+            } == true
+            if (!clickedHide) pendingOwnAppXHideUntil = 0L
+        }
+
+        val enteringOwnXHide = pendingOwnAppXHideUntil >= nowElapsed &&
+            (rootPkg == XOS_ZAHOOC_PACKAGE || rootPkg == XOS_XHIDE_PACKAGE)
+        if (enteringOwnXHide && selfProtectionActive) {
+            pendingOwnAppXHideUntil = 0L
+            showSelfProtectionBarrier("xos-xhide-launcher-hide-transition")
+            return
+        }
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pendingOwnAppXHideUntil > 0L &&
+            rootPkg != packageName &&
+            rootPkg != XOS_ZAHOOC_PACKAGE &&
+            rootPkg != XOS_XHIDE_PACKAGE &&
+            !OpenLockSelfProtectionGuard.isLauncherHideMenuForOwnApp(nodes, ownLabel, packageName)
+        ) {
+            pendingOwnAppXHideUntil = 0L
+        }
         // XOS renders the app label and its checkbox as separate sibling
         // nodes. Resolve selection from their nearest common row container,
         // rather than requiring the label node itself to be checked.
@@ -474,6 +523,9 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         const val RELAUNCH_GUARD_MS = 1_200L
         const val DNS_GUARD_REPEAT_SUPPRESSION_MS = 250L
         const val SELF_PROTECTION_REPEAT_SUPPRESSION_MS = 250L
+        const val OWN_APP_XHIDE_PENDING_MS = 4_000L
+        const val XOS_ZAHOOC_PACKAGE = "com.transsion.zahooc"
+        const val XOS_XHIDE_PACKAGE = "com.xui.xhide"
     }
 }
 
