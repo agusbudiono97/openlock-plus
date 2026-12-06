@@ -60,6 +60,22 @@ object OpenLockSelfProtectionGuard {
     }
 
     /**
+     * A pending Hide action has left the launcher and entered an external
+     * authentication / XHide flow. The authentication package can vary by
+     * XOS release, so do not restrict this to the final XHide package.
+     * Android Settings is excluded because that is the App info route.
+     */
+    fun isExternalHideFlowWindow(
+        rootPackage: String,
+        ownPackage: String,
+    ): Boolean {
+        if (rootPackage == ownPackage ||
+            rootPackage == "com.android.settings"
+        ) return false
+        return !rootPackage.contains("launcher", ignoreCase = true)
+    }
+
+    /**
      * Detects the XOS XHide hand-off page opened specifically for OpenLock.
      *
      * On some XOS launchers, tapping "Hide this app" does not expose a
