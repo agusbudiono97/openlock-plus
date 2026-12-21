@@ -9,6 +9,13 @@ class OpenLockSelfProtectionGuardTest {
     private val pkg = "dev.abdullah.openlock"
 
     @Test
+    fun identifiesOnlyTheBuiltInXHidePackage() {
+        assertTrue(OpenLockSelfProtectionGuard.isXHidePackage("com.xui.xhide"))
+        assertFalse(OpenLockSelfProtectionGuard.isXHidePackage("com.transsion.zahooc"))
+        assertFalse(OpenLockSelfProtectionGuard.isXHidePackage("com.transsion.launcher3"))
+    }
+
+    @Test
     fun detectsOpenLockSelectedInXHidePicker() {
         assertTrue(
             OpenLockSelfProtectionGuard.isXHideSelectionForOwnApp(
