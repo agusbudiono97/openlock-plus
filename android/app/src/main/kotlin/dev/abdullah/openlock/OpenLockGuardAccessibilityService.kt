@@ -72,6 +72,19 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Hard block the XHide application itself while any OpenLock
+        // self-protection mode is active. This is intentionally broader than
+        // the old own-row detector: opening XHide for any purpose is denied,
+        // so the user cannot reach its app-hiding workflow at all.
+        val xhideProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
+            (store.pinHash() != null && store.preventUninstall())
+        if (xhideProtectionActive &&
+            OpenLockSelfProtectionGuard.isXHidePackage(rootPkg)
+        ) {
+            showSelfProtectionBarrier("xos-xhide-global-block")
+            return
+        }
+
         val nodes = flatten(root)
         val ownLabel = applicationInfo.loadLabel(packageManager).toString()
         val selfProtectionActive = store.strictModeActive() || store.dnsGuardActive() ||
