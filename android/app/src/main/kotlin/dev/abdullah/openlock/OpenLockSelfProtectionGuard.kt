@@ -33,6 +33,13 @@ object OpenLockSelfProtectionGuard {
     )
 
     /**
+     * Identifies the built-in Infinix XHide package. Keep this exact rather
+     * than matching broad vendor package names that may serve other features.
+     */
+    fun isXHidePackage(rootPackage: String): Boolean =
+        rootPackage == "com.xui.xhide"
+
+    /**
      * Detects the XOS XHide / app-picker confirmation window only after
      * OpenLock's own row has actually become selected. Merely opening XHide
      * or browsing its list remains allowed.
