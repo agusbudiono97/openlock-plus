@@ -21,6 +21,7 @@ import 'package:openlock/src/features/settings/screens/about_screen.dart';
 import 'package:openlock/src/features/settings/screens/change_pin_screen.dart';
 import 'package:openlock/src/features/settings/screens/relock_settings_screen.dart';
 import 'package:openlock/src/features/settings/screens/settings_screen.dart';
+import 'package:openlock/src/features/settings/screens/xhide_diagnostics_screen.dart';
 
 abstract final class AppRoutes {
   static const String splash = '/';
@@ -39,6 +40,7 @@ abstract final class AppRoutes {
   static const String changePin = '/change-pin';
   static const String relock = '/relock';
   static const String about = '/about';
+  static const String xhideDiagnostics = '/xhide-diagnostics';
   static const String backup = '/backup';
   static const String strictMode = '/strict-mode';
   static const String dnsGuard = '/dns-guard';
@@ -147,6 +149,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.relock,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const RelockSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.xhideDiagnostics,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const XHideDiagnosticsScreen(),
       ),
       GoRoute(
         path: AppRoutes.about,
