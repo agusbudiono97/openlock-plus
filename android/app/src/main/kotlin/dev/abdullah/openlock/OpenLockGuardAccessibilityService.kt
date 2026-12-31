@@ -40,6 +40,26 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         val type = event.eventType
         val eventPkg = event.packageName?.toString()
 
+        // Record metadata only. Never inspect or persist visible UI text here.
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            type == AccessibilityEvent.TYPE_VIEW_CLICKED
+        ) {
+            val diagnosticRootPackage = runCatching {
+                rootInActiveWindow?.packageName?.toString()
+            }.getOrNull()
+            OpenLockDiagnostics.record(
+                context = this,
+                eventType = type,
+                eventPackage = eventPkg,
+                eventClass = event.className?.toString(),
+                rootPackage = diagnosticRootPackage,
+                strictActive = store.strictModeActive(),
+                dnsGuardActive = store.dnsGuardActive(),
+                preventUninstall = store.preventUninstall(),
+            )
+        }
+
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             windowPackage = eventPkg
             windowClass = event.className?.toString()
