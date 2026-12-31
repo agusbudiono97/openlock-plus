@@ -156,6 +156,13 @@ class EnforcementPlugin(private val activity: Activity) :
                 store.clearIntruders()
                 null
             }
+            "getDiagnosticsReport" -> replyFrom(storeExecutor, result) {
+                OpenLockDiagnostics.report(activity)
+            }
+            "clearDiagnostics" -> replyFrom(storeExecutor, result) {
+                OpenLockDiagnostics.clear(activity)
+                null
+            }
             else -> result.notImplemented()
         }
     }
