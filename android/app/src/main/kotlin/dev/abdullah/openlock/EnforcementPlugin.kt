@@ -96,6 +96,13 @@ class EnforcementPlugin(private val activity: Activity) :
                 replyFrom(appsExecutor, result) { appIcons(apps) }
             }
             "getPermissionStates" -> result.success(permissionStates())
+            "getXHideDiagnosticLog" -> replyFrom(storeExecutor, result) {
+                XHideDiagnostics.read(activity)
+            }
+            "clearXHideDiagnosticLog" -> replyFrom(storeExecutor, result) {
+                XHideDiagnostics.clear(activity)
+                null
+            }
             "requestUsageAccess" -> {
                 launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 result.success(null)
