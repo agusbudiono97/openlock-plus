@@ -39,6 +39,19 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val type = event.eventType
         val eventPkg = event.packageName?.toString()
+        XHideDiagnostics.recordEvent(
+            context = this,
+            eventType = type,
+            eventPackage = eventPkg,
+            eventClass = event.className?.toString(),
+            strictMode = store.strictModeActive(),
+            dnsGuard = store.dnsGuardActive(),
+            uninstallProtection = store.preventUninstall(),
+            deviceAdmin = runCatching {
+                (getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager)
+                    .isAdminActive(android.content.ComponentName(this, OpenLockDeviceAdminReceiver::class.java))
+            }.getOrDefault(false),
+        )
 
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             windowPackage = eventPkg
