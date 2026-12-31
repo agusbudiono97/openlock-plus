@@ -511,6 +511,18 @@ class OpenLockGuardAccessibilityService : AccessibilityService() {
         ) return
         lastBarrierKey = key
         lastBarrierAt = now
+        XHideDiagnostics.recordBarrier(
+            context = this,
+            reason = key,
+            displayedPackage = displayedPackage,
+            strictMode = store.strictModeActive(),
+            dnsGuard = store.dnsGuardActive(),
+            uninstallProtection = store.preventUninstall(),
+            deviceAdmin = runCatching {
+                (getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager)
+                    .isAdminActive(android.content.ComponentName(this, OpenLockDeviceAdminReceiver::class.java))
+            }.getOrDefault(false),
+        )
 
         val intent = Intent(this, StrictModeActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
