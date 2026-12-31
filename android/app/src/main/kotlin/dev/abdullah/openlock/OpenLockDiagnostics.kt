@@ -30,8 +30,15 @@ object OpenLockDiagnostics {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val events = runCatching { JSONArray(prefs.getString(KEY_EVENTS, "[]")) }
             .getOrElse { JSONArray() }
+        val now = System.currentTimeMillis()
+        val signature = "${eventType}|${eventPackage.orEmpty()}|${eventClass.orEmpty()}|${rootPackage.orEmpty()}"
+        val previous = events.optJSONObject(events.length() - 1)
+        if (previous != null) {
+            val previousSignature = "${previous.optInt("type")}|${previous.optString("package")}|${previous.optString("class")}|${previous.optString("rootPackage")}"
+            if (previousSignature == signature && now - previous.optLong("time") < 750L) return
+        }
         val entry = JSONObject().apply {
-            put("time", System.currentTimeMillis())
+            put("time", now)
             put("type", eventType)
             put("package", eventPackage ?: "")
             put("class", eventClass ?: "")
