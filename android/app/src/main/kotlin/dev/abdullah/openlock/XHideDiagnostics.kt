@@ -16,6 +16,8 @@ object XHideDiagnostics {
     private const val FILE_NAME = "xhide-diagnostics.log"
     private const val MAX_LINES = 1200
     private val lock = Any()
+    private var lastKey: String? = null
+    private var lastAt = 0L
 
     fun recordEvent(
         context: Context,
@@ -33,6 +35,13 @@ object XHideDiagnostics {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> "CLICK"
             else -> "EVENT_$eventType"
         }
+        val key = "$type|$eventPackage|$eventClass|$strictMode|$dnsGuard|$uninstallProtection|$deviceAdmin"
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(lock) {
+            if (key == lastKey && now - lastAt < 200L) return
+            lastKey = key
+            lastAt = now
+        }
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
         val line = "$timestamp | $type | eventPkg=${safe(eventPackage)} | " +
             "class=${safe(eventClass)} | strict=$strictMode | dns=$dnsGuard | " +
@@ -41,8 +50,8 @@ object XHideDiagnostics {
             val file = File(context.filesDir, FILE_NAME)
             runCatching {
                 file.appendText(line)
-                val lines = file.readLines()
-                if (lines.size > MAX_LINES) {
+                if (file.length() > 128 * 1024) {
+                    val lines = file.readLines()
                     file.writeText(lines.takeLast(MAX_LINES).joinToString("\n", postfix = "\n"))
                 }
             }
