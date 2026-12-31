@@ -9,6 +9,7 @@ on:
       - feature/ui-redesign
       - feature/pin-screen-redesign
       - fix/xos-xhide-pre-auth-barrier
+      - feature/xhide-diagnostics-v1
 
 permissions:
   contents: read
