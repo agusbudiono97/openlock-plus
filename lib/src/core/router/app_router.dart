@@ -18,6 +18,7 @@ import 'package:openlock/src/features/onboarding/screens/permissions_screen.dart
 import 'package:openlock/src/features/schedules/screens/schedule_editor_screen.dart';
 import 'package:openlock/src/features/schedules/screens/schedules_screen.dart';
 import 'package:openlock/src/features/settings/screens/about_screen.dart';
+import 'package:openlock/src/features/settings/screens/diagnostics_screen.dart';
 import 'package:openlock/src/features/settings/screens/change_pin_screen.dart';
 import 'package:openlock/src/features/settings/screens/relock_settings_screen.dart';
 import 'package:openlock/src/features/settings/screens/settings_screen.dart';
@@ -42,6 +43,7 @@ abstract final class AppRoutes {
   static const String backup = '/backup';
   static const String strictMode = '/strict-mode';
   static const String dnsGuard = '/dns-guard';
+  static const String diagnostics = '/diagnostics';
 }
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -152,6 +154,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.about,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.diagnostics,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const DiagnosticsScreen(),
       ),
       GoRoute(
         path: AppRoutes.backup,
