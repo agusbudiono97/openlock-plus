@@ -767,6 +767,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   title: 'Cadangkan dan pulihkan',
                   onTap: strictActive ? null : () => context.push(AppRoutes.backup),
                 ),
+                SettingsTile(
+                  icon: Icons.troubleshoot_outlined,
+                  title: 'Diagnostik XHide',
+                  subtitle: 'Lihat dan salin catatan aktivitas Accessibility',
+                  onTap: () => context.push(AppRoutes.xhideDiagnostics),
+                ),
               ],
             ),
             const _ProfileSectionLead('Pembaruan'),
