@@ -58,6 +58,30 @@ object XHideDiagnostics {
         }
     }
 
+    fun recordBarrier(
+        context: Context,
+        reason: String,
+        displayedPackage: String,
+        strictMode: Boolean,
+        dnsGuard: Boolean,
+        uninstallProtection: Boolean,
+        deviceAdmin: Boolean,
+    ) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+        val line = "$timestamp | BARRIER | reason=${safe(reason)} | target=${safe(displayedPackage)} | " +
+            "strict=$strictMode | dns=$dnsGuard | uninstall=$uninstallProtection | admin=$deviceAdmin\\n"
+        synchronized(lock) {
+            val file = File(context.filesDir, FILE_NAME)
+            runCatching {
+                file.appendText(line)
+                if (file.length() > 128 * 1024) {
+                    val lines = file.readLines()
+                    file.writeText(lines.takeLast(MAX_LINES).joinToString("\\n", postfix = "\\n"))
+                }
+            }
+        }
+    }
+
     fun read(context: Context): String = synchronized(lock) {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.exists()) "Belum ada peristiwa Accessibility yang tercatat." else file.readText()
